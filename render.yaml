@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: irri-platform-api
+    env: docker
+    plan: starter
+    autoDeploy: true
+    healthCheckPath: /v1/health
+    envVars:
+      - key: APP_ENV
+        value: prod
+      - key: APP_NAME
+        value: irri-platform
+      - key: API_PREFIX
+        value: /v1
+      - key: AUTH_ENABLED
+        value: "false"
+      - key: ETA_ENGINE_VERSION
+        value: hybrid_v2
+      - key: ENABLE_LANDSAT
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: irri-platform-db
+          property: connectionString
+
+
+databases:
+  - name: irri-platform-db
+    plan: starter
+    postgresMajorVersion: "16"

@@ -1,0 +1,27 @@
+node_modules/
+playwright-report/
+test-results/
+
+# Environment secrets
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+*.egg
+
+# Data / large files
+*.tif
+*.csv
+geocode_cache.json
+
+# IDE
+.idea/
+.vscode/
+*.swp

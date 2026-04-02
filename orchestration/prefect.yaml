@@ -1,0 +1,30 @@
+name: irri-platform
+prefect-version: 3
+
+pull:
+  - prefect.deployments.steps.set_working_directory:
+      directory: /home/ze_simples/.openclaw/workspace/irri_platform
+
+deployments:
+  - name: daily-all-fields
+    version: "1"
+    description: Daily ingest + recompute for all fields
+    entrypoint: orchestration/prefect_flows.py:daily_all_fields_flow
+    parameters:
+      days_back: 45
+      days_forward: 7
+    schedules:
+      - cron: "0 5 * * *"
+        timezone: "Europe/Lisbon"
+        active: true
+
+  - name: field-pipeline
+    version: "1"
+    description: On-demand ingest + recompute for one field
+    entrypoint: orchestration/prefect_flows.py:field_pipeline_flow
+    parameters:
+      field_id: 1
+      days_back: 45
+      days_forward: 7
+    work_pool:
+      name: default-agent-pool

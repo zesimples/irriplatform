@@ -1,0 +1,46 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: irri-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: irri_platform
+    ports:
+      - "5432:5432"
+    volumes:
+      - irri_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d irri_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: irri-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/irri_platform
+      APP_ENV: dev
+      APP_NAME: irri-platform
+      API_PREFIX: /v1
+      AUTH_ENABLED: "false"
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./:/app
+    command: >
+      bash -lc "export PYTHONPATH=/app &&
+      uvicorn api.main:app --host 0.0.0.0 --port 8090 --reload"
+
+volumes:
+  irri_postgres_data:

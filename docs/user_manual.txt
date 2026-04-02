@@ -1,0 +1,281 @@
+IRRI PLATFORM — USER MANUAL (TEXT)
+Version: hybrid ETA rollout (M1–M8 complete)
+
+==================================================
+1) WHAT THIS APP DOES
+==================================================
+Irri Platform is an IrriWatch-style irrigation intelligence app.
+It combines weather + satellite data + field metadata to produce:
+- ET estimates (ETa, Kc_act, ETf)
+- Root-zone depletion (Dr) water balance
+- Irrigation recommendations with confidence and explanations
+- Operations dashboards (field + farm views)
+
+Main crops currently supported by default profiles:
+- olive
+- almond
+- maize
+
+
+==================================================
+2) MAIN WORKFLOW (END USER / OPERATOR)
+==================================================
+Typical per-field sequence:
+
+Step A — Create field
+- Add field metadata and polygon geometry.
+
+Step B — Ingest satellite
+- Pull Sentinel/Landsat observations and compute scene features.
+
+Step C — Recompute ET + water balance
+- Run ETA engine, daily depletion, and recommendation generation.
+
+Step D — Inspect outputs
+- Timeseries, latest recommendation, dashboard overview, QA/confidence.
+
+
+==================================================
+3) API FUNCTIONS (ENDPOINTS)
+==================================================
+Base prefix: /v1
+
+A) Health and operations
+- GET /v1/health
+  Purpose: service health check.
+
+- GET /v1/ops/metrics
+- GET /v1/ops/metrics.prom
+  Purpose: runtime metrics (JSON / Prometheus format).
+
+- GET /v1/ops/job-monitor
+  Purpose: web UI for job trigger/status/log tracking.
+
+- GET /v1/ops/dashboard
+  Purpose: field dashboard UI.
+
+- GET /v1/ops/data-sources
+  Purpose: source availability summary (Sentinel Hub / Landsat mode flags).
+
+B) Field management
+- POST /v1/fields
+  Purpose: create field.
+  Inputs include: name, farm_id, crop_type, soil_type, area_ha, geom_wkt.
+
+- GET /v1/fields
+  Purpose: list fields.
+
+- POST /v1/fields/{field_id}/irrigation-events
+  Purpose: record irrigation events (mm, efficiency, source, note).
+
+C) Compute jobs
+- POST /v1/jobs/ingest-satellite/{field_id}
+  Purpose: ingest satellite observations (S2 + optional Landsat).
+
+- POST /v1/jobs/recompute-field/{field_id}
+  Purpose: recompute ET, water balance, recommendation for the field.
+
+- POST /v1/jobs/pipeline-field/{field_id}
+  Purpose: run async pipeline (Prefect if available; local fallback supported).
+
+- GET /v1/jobs/pipeline-runs/{flow_run_id}
+- GET /v1/jobs/pipeline-runs/{flow_run_id}/logs?limit=200
+  Purpose: async pipeline status and logs.
+
+D) Data outputs
+- GET /v1/fields/{field_id}/timeseries?from_day=YYYY-MM-DD&to_day=YYYY-MM-DD
+  Purpose: daily ET/weather/water-balance/recommendation-linked series.
+
+- GET /v1/fields/{field_id}/recommendation/latest
+  Purpose: latest irrigation recommendation and explanation metadata.
+
+- GET /v1/dashboard/fields/{field_id}/overview?from_day=...&to_day=...
+  Purpose: consolidated field dashboard data package (KPIs + series + recommendation).
+
+- GET /v1/dashboard/farms/{farm_id}/overview
+  Purpose: farm-level field health and recommendation priority view.
+
+E) Dashboard-specific helper routes
+- GET /v1/dashboard/fields/{field_id}/rs-series
+  Purpose: remote sensing trend rows for charts.
+
+- GET /v1/dashboard/fields/{field_id}/geometry
+  Purpose: field geometry/bbox for map rendering.
+
+- GET /v1/dashboard/fields/{field_id}/s2-layer?day=...&layer=ndvi|ndmi|sm
+  Purpose: map tile-like PNG layer rendering.
+
+
+==================================================
+4) DASHBOARD FUNCTIONS (UI)
+==================================================
+Field dashboard (/v1/ops/dashboard) includes:
+- Field setup panel (field id, farm, area, draw polygon)
+- Data controls (date range, load/recompute/ingest actions)
+- Layer map canvas with overlays:
+  - NDVI (canopy vigor)
+  - NDMI moisture status
+  - Soil moisture proxy
+  - Crop growth stage (NDVI-derived)
+- Layer opacity toggles and QA chips
+- Timeline slider/playback for scene/day review
+- KPI summary cards (ET0, ETa, rain, depletion, confidence)
+- Trend chart (NDVI/NDMI/moisture proxies)
+- Latest recommendation panel
+- Recent daily table
+
+Job monitor (/v1/ops/job-monitor) includes:
+- Trigger ingest/recompute/pipeline
+- Monitor run state/status
+- Read logs for failure triage
+
+
+==================================================
+5) ETA ENGINE MODES
+==================================================
+Config key: ETA_ENGINE_VERSION
+- hybrid_v2 (default)
+- v1 (legacy)
+
+Hybrid mode behavior:
+- Thermal-supported days: use modular hybrid ETA path.
+- Non-thermal/gap days: use gapfill + proxy logic.
+- Confidence and QA metadata persisted.
+
+Safety fallback:
+- If hybrid runtime fails during compute, worker falls back to v1 path.
+- QA lineage is tagged so fallback is visible in outputs.
+
+
+==================================================
+6) CORE DATA MODELS (DATABASE)
+==================================================
+1) fields
+Purpose: field master data.
+Important columns:
+- id, name, farm_id
+- area_ha
+- geom (MULTIPOLYGON, PostGIS)
+- crop_type, soil_type, irrigation_system
+- created_at, updated_at
+
+2) weather_daily
+Purpose: per-field per-day weather + ET0.
+Important columns:
+- field_id, day
+- tmin_c, tmax_c, rh_mean_pct, wind_2m_ms, rs_mj_m2_day
+- et0_mm, et0_source, fao56_et0_mm, provider_et0_mm, elevation_m
+- rain_mm, qa_flag
+
+3) satellite_observations
+Purpose: per-field per-day per-sensor remote sensing metrics.
+Important columns:
+- field_id, day, sensor (s2 | landsat | s1)
+- ndvi_p50, ndre_p50, evi_p50, ndmi_p50, sm_proxy_p50
+- lst_p10, lst_p50, lst_p90
+- cloud_frac, valid_frac
+- thermal_anchor_etf, thermal_anchor_spread_c, thermal_source_mode, thermal_qa_diag
+- qa_flag
+
+4) irrigation_events
+Purpose: user/observed irrigation applications.
+Important columns:
+- field_id, day, mm, source, efficiency, note, created_at
+
+5) et_results
+Purpose: daily ET outputs and confidence lineage.
+Important columns:
+- field_id, day
+- etf, eta_mm, kc_act, source_mode
+- eta_engine_version
+- etf_thermal, etf_proxy
+- interp_distance_days, nearest_thermal_day, days_since_clear_thermal
+- thermal_valid_frac, thermal_anchor_spread_c
+- signal_agreement, weather_ok, confidence_components
+- confidence_score_raw, uncertainty_penalty, confidence_score
+- qa_status, qa_flags
+
+6) water_balance_daily
+Purpose: daily root-zone water balance state.
+Important columns:
+- field_id, day
+- dr_mm, taw_mm, raw_mm
+- peff_mm, ieff_mm
+- deep_perc_mm, depletion_frac, wb_explanation
+- stress_level
+
+7) recommendations
+Purpose: latest/generated irrigation recommendation records.
+Important columns:
+- field_id, day
+- recommended_mm, suggested_date, priority, reason, confidence_score
+- strategy_code, trigger
+- target_refill_fraction, target_depletion_mm
+- gross_depth_mm, net_depth_mm
+- explanation
+- created_at
+
+
+==================================================
+7) CONFIGURATION FUNCTIONS
+==================================================
+Main environment variables:
+- DATABASE_URL
+- SENTINELHUB_CLIENT_ID
+- SENTINELHUB_CLIENT_SECRET
+- SENTINELHUB_BASE_URL
+- ENABLE_LANDSAT (true/false)
+- ETA_ENGINE_VERSION (hybrid_v2 or v1)
+- CROP_PROFILE_OVERRIDES_JSON
+- ETA_THRESHOLDS_OVERRIDES_JSON
+- AUTH_ENABLED
+- OBSERVABILITY_ENABLED
+- LOG_LEVEL
+
+Useful defaults for team demos:
+- ETA_ENGINE_VERSION=hybrid_v2
+- ENABLE_LANDSAT=false (if account lacks Landsat collection)
+
+
+==================================================
+8) ROLE/AUTH FUNCTIONS (OPTIONAL)
+==================================================
+When AUTH_ENABLED=true, request headers can include:
+- X-Actor-Id
+- X-Role (viewer|manager|admin)
+- X-Farm-Id (required for non-admin)
+
+Farm scoping is enforced on protected routes.
+
+
+==================================================
+9) OPERATOR CHECKLIST (QUICK)
+==================================================
+1. Check service health: GET /v1/health
+2. Create or list a field
+3. Run ingest job
+4. Run recompute job
+5. Open dashboard and verify KPIs/layers/recommendation
+6. Check latest recommendation endpoint
+7. If odd outputs, inspect job monitor logs and QA flags
+
+
+==================================================
+10) KNOWN PRACTICAL NOTES
+==================================================
+- Landsat may be unavailable in some Sentinel Hub accounts/plans; set ENABLE_LANDSAT=false to avoid warning noise.
+- Hybrid engine includes fallback paths for operational continuity.
+- Confidence and QA metadata are now part of normal troubleshooting workflow.
+
+
+==================================================
+11) FILES TO READ NEXT
+==================================================
+- docs/operator_runbook.md
+- docs/frontend_dashboard_usage.md
+- docs/hybrid_eta_migration.md
+- docs/playwright_e2e.md
+- docs/visual_regression_baseline.md
+- docs/deploy_team_testing.md
+
+(End of manual)

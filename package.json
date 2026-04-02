@@ -1,0 +1,14 @@
+{
+  "name": "irri-platform-frontend-tests",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Frontend visual regression and E2E harness for Irri Platform dashboard",
+  "scripts": {
+    "test:visual": "playwright test -c playwright.visual.config.ts",
+    "test:visual:update": "playwright test -c playwright.visual.config.ts --update-snapshots",
+    "test:e2e": "playwright test -c playwright.e2e.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2"
+  }
+}

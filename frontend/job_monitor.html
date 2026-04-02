@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Irri Platform - Job Monitor</title>
+  <style>
+    :root {
+      --bg:#0b1325;
+      --card:#111827;
+      --line:#334155;
+      --line-soft:#3b4b63;
+      --text:#e6edf8;
+      --muted:#9db0c7;
+      --blue:#3b82f6;
+      --chip:#020617;
+      --focus:#60a5fa;
+      --success:#16a34a;
+      --danger:#dc2626;
+      --warn:#f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 22px;
+      background:
+        radial-gradient(960px 380px at 8% -8%, rgba(59,130,246,0.14), transparent 58%),
+        radial-gradient(860px 360px at 96% -12%, rgba(14,165,233,0.11), transparent 56%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.44;
+      letter-spacing: 0.01em;
+    }
+
+    .app-shell { max-width: 1300px; margin: 0 auto; }
+
+    h2 {
+      margin: 0 0 8px 0;
+      font-size: 1.48rem;
+      font-weight: 700;
+    }
+
+    h3 {
+      margin: 0 0 10px 0;
+      font-size: 1.02rem;
+      color: #dbe7fb;
+      font-weight: 640;
+    }
+
+    h4 {
+      margin: 0 0 6px 0;
+      font-size: 0.84rem;
+      color: #c9d8ef;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      font-weight: 610;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(31,41,55,0.46) 0%, rgba(17,24,39,0.98) 18%);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 24px rgba(2, 6, 23, 0.22);
+    }
+
+    .row {
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+
+    .row + .row { margin-top: 10px; }
+
+    label {
+      color: #d4e1f5;
+      font-size: 13px;
+      font-weight: 560;
+    }
+
+    input, select, button {
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid #4a5a72;
+      background: #0b1220;
+      color: var(--text);
+      min-height: 37px;
+      font-size: 13px;
+      transition: border-color 120ms ease, box-shadow 120ms ease, filter 120ms ease, transform 80ms ease;
+    }
+
+    input:focus-visible,
+    select:focus-visible,
+    button:focus-visible {
+      outline: none;
+      border-color: var(--focus);
+      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+    }
+
+    input::placeholder { color: #8294ab; }
+
+    button {
+      cursor: pointer;
+      background: var(--blue);
+      border-color: #2563eb;
+      color: #f8fbff;
+      font-weight: 610;
+    }
+
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: translateY(1px); }
+
+    button.alt {
+      background:#0b1220;
+      border-color:#4a5a72;
+      color:#d6e2f5;
+    }
+
+    button.alt:hover {
+      filter: brightness(1.12);
+      border-color:#6b7e9b;
+    }
+
+    pre {
+      margin: 0;
+      white-space:pre-wrap;
+      word-break: break-word;
+      background:var(--chip);
+      border:1px solid var(--line-soft);
+      border-radius:10px;
+      padding:11px;
+      max-height:320px;
+      overflow:auto;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.46;
+    }
+
+    .muted { color:var(--muted); margin: 0; }
+
+    .link-inline {
+      color:#93c5fd;
+      text-decoration:none;
+      border-bottom:1px solid rgba(147,197,253,0.4);
+    }
+
+    .link-inline:hover { color:#bfdbfe; border-bottom-color: rgba(191,219,254,0.65); }
+
+    .badge {
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding:5px 11px;
+      border-radius:999px;
+      font-size:12px;
+      border:1px solid transparent;
+      font-weight: 620;
+      margin-bottom: 8px;
+      min-height: 28px;
+    }
+
+    .st-running { background:#1e3a8a; color:#bfdbfe; border-color:#3b82f6; }
+    .st-ok { background:#14532d; color:#bbf7d0; border-color:#22c55e; }
+    .st-fail { background:#7f1d1d; color:#fecaca; border-color:#ef4444; }
+    .st-pending { background:#3f3f46; color:#e4e4e7; border-color:#71717a; }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(280px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 900px) {
+      body { padding: 14px; }
+      .status-grid { grid-template-columns: 1fr; }
+      #runId { min-width: 220px !important; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <h2>Irri Platform — Pipeline Job Monitor</h2>
+    <p class="muted" style="margin-bottom:12px;">Need field KPIs? Open <a href="/v1/ops/dashboard" class="link-inline">Dashboard</a>.</p>
+
+    <div class="card">
+      <h3>Pipeline Trigger Controls</h3>
+      <div class="row">
+        <label>Field</label>
+        <select id="fieldSelect" style="min-width:240px"></select>
+        <label>ID</label>
+        <input id="fieldId" type="number" value="1" min="1" style="width:90px" />
+        <button id="reloadFieldsBtn" class="alt">Reload fields</button>
+      </div>
+      <div class="row">
+        <label>Days back</label>
+        <input id="daysBack" type="number" value="45" min="1" max="365" style="width:90px" />
+        <label>Days forward</label>
+        <input id="daysForward" type="number" value="7" min="0" max="30" style="width:90px" />
+        <button id="triggerBtn">Trigger Pipeline</button>
+        <button id="ingestBtn" class="alt">Ingest Only</button>
+        <button id="recomputeBtn" class="alt">Recompute Only</button>
+      </div>
+      <p class="muted" id="triggerStatus" style="margin-top:6px;">Ready.</p>
+    </div>
+
+    <div class="card">
+      <h3>Flow Run Status + Logs</h3>
+      <div class="row">
+        <label>Flow run ID</label>
+        <input id="runId" type="text" style="min-width:420px" placeholder="paste flow_run_id" />
+        <button id="statusBtn">Fetch Status</button>
+        <button id="logsBtn" class="alt">Fetch Logs</button>
+      </div>
+      <p class="muted" id="statusLine" style="margin:8px 0 6px 0;">No run loaded.</p>
+      <div id="stateBadge" class="badge st-pending">UNKNOWN</div>
+
+      <div class="status-grid">
+        <div>
+          <h4>Status payload</h4>
+          <pre id="statusOut">{}</pre>
+        </div>
+        <div>
+          <h4>Run logs</h4>
+          <pre id="logsOut">[]</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const triggerStatus = document.getElementById('triggerStatus');
+const statusLine = document.getElementById('statusLine');
+const statusOut = document.getElementById('statusOut');
+const logsOut = document.getElementById('logsOut');
+const fieldSelect = document.getElementById('fieldSelect');
+const fieldIdInput = document.getElementById('fieldId');
+const stateBadge = document.getElementById('stateBadge');
+
+let pollTimer = null;
+
+function setBadge(stateType, stateName) {
+  const st = (stateType || '').toUpperCase();
+  stateBadge.textContent = stateName || st || 'UNKNOWN';
+  stateBadge.className = 'badge ' + (
+    ['RUNNING'].includes(st) ? 'st-running' :
+    ['COMPLETED'].includes(st) ? 'st-ok' :
+    ['FAILED','CRASHED','CANCELLED'].includes(st) ? 'st-fail' :
+    'st-pending'
+  );
+}
+
+async function loadFields() {
+  const res = await fetch('/v1/fields');
+  const data = await res.json();
+  fieldSelect.innerHTML = '';
+  if (!res.ok || !Array.isArray(data)) {
+    fieldSelect.innerHTML = '<option value="">No fields</option>';
+    return;
+  }
+  for (const f of data) {
+    const opt = document.createElement('option');
+    opt.value = String(f.id);
+    opt.textContent = `#${f.id} — ${f.name} (${f.crop_type})`;
+    fieldSelect.appendChild(opt);
+  }
+  if (data.length) fieldIdInput.value = data[0].id;
+}
+
+fieldSelect.addEventListener('change', () => {
+  fieldIdInput.value = fieldSelect.value || 1;
+});
+
+function currentFieldId() {
+  return Number(fieldIdInput.value || 1);
+}
+
+async function triggerPipeline() {
+  const fieldId = currentFieldId();
+  const daysBack = Number(document.getElementById('daysBack').value || 45);
+  const daysForward = Number(document.getElementById('daysForward').value || 7);
+
+  triggerStatus.textContent = 'Triggering...';
+  const url = `/v1/jobs/pipeline-field/${fieldId}?days_back=${daysBack}&days_forward=${daysForward}&allow_fallback=true`;
+  const res = await fetch(url, { method: 'POST' });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    triggerStatus.textContent = `Error: ${data.detail || data.error || 'failed'}`;
+    return;
+  }
+
+  triggerStatus.textContent = `Triggered via ${data.pipeline}.` + (data.warning ? ` Warning: ${data.warning}` : '');
+  if (data.flow_run_id) {
+    document.getElementById('runId').value = data.flow_run_id;
+    startPolling();
+  } else {
+    setBadge('COMPLETED', 'LOCAL FALLBACK DONE');
+    statusLine.textContent = 'No flow_run_id (local fallback mode).';
+  }
+}
+
+async function ingestOnly() {
+  const fieldId = currentFieldId();
+  triggerStatus.textContent = 'Running ingest only...';
+  const res = await fetch(`/v1/jobs/ingest-satellite/${fieldId}`, { method: 'POST' });
+  const data = await res.json();
+  triggerStatus.textContent = (!res.ok || !data.ok) ? `Error: ${data.detail || 'failed'}` : `Ingest done for field ${fieldId}.`;
+}
+
+async function recomputeOnly() {
+  const fieldId = currentFieldId();
+  triggerStatus.textContent = 'Running recompute only...';
+  const res = await fetch(`/v1/jobs/recompute-field/${fieldId}`, { method: 'POST' });
+  const data = await res.json();
+  triggerStatus.textContent = (!res.ok || !data.ok) ? `Error: ${data.detail || 'failed'}` : `Recompute done for field ${fieldId}.`;
+}
+
+async function fetchStatus() {
+  const runId = document.getElementById('runId').value.trim();
+  if (!runId) return null;
+  const res = await fetch(`/v1/jobs/pipeline-runs/${runId}`);
+  const data = await res.json();
+  statusOut.textContent = JSON.stringify(data, null, 2);
+  if (!res.ok || !data.ok) {
+    statusLine.textContent = `Status error: ${data.detail || 'failed'}`;
+    setBadge('FAILED', 'STATUS ERROR');
+    return null;
+  }
+  statusLine.textContent = `State: ${data.state_name} (${data.state_type})`;
+  setBadge(data.state_type, data.state_name);
+  return data;
+}
+
+async function fetchLogs() {
+  const runId = document.getElementById('runId').value.trim();
+  if (!runId) return;
+  const res = await fetch(`/v1/jobs/pipeline-runs/${runId}/logs?limit=200`);
+  const data = await res.json();
+  logsOut.textContent = JSON.stringify(data, null, 2);
+}
+
+async function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  await fetchStatus();
+  await fetchLogs();
+  pollTimer = setInterval(async () => {
+    const s = await fetchStatus();
+    if (s && ['COMPLETED', 'FAILED', 'CRASHED', 'CANCELLED'].includes((s.state_type || '').toUpperCase())) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      await fetchLogs();
+    }
+  }, 5000);
+}
+
+document.getElementById('triggerBtn').addEventListener('click', triggerPipeline);
+document.getElementById('ingestBtn').addEventListener('click', ingestOnly);
+document.getElementById('recomputeBtn').addEventListener('click', recomputeOnly);
+document.getElementById('statusBtn').addEventListener('click', fetchStatus);
+document.getElementById('logsBtn').addEventListener('click', fetchLogs);
+document.getElementById('reloadFieldsBtn').addEventListener('click', loadFields);
+
+loadFields();
+</script>
+</body>
+</html>

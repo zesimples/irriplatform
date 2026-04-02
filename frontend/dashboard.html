@@ -1,0 +1,2269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Irri Platform - Field Dashboard</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css"
+  />
+  <style>
+    :root {
+      --bg:#0b1325;
+      --bg-glow:#172554;
+      --card:#111827;
+      --card-top:#1f2937;
+      --line:#334155;
+      --line-soft:#3b4b63;
+      --muted:#9db0c7;
+      --text:#e6edf8;
+      --blue:#3b82f6;
+      --chip:#020617;
+      --success:#16a34a;
+      --danger:#dc2626;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 22px;
+      background:
+        radial-gradient(1000px 400px at 8% -5%, rgba(59,130,246,0.16), transparent 60%),
+        radial-gradient(900px 420px at 94% -10%, rgba(14,165,233,0.12), transparent 58%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.44;
+      letter-spacing: 0.01em;
+    }
+
+    .app-shell { max-width: 1640px; margin: 0 auto; }
+
+    h2 {
+      margin: 0 0 14px 0;
+      font-size: 1.52rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    h3 {
+      margin: 0 0 10px 0;
+      font-size: 1rem;
+      font-weight: 630;
+      letter-spacing: 0.01em;
+      color: #dbe7fb;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(31,41,55,0.46) 0%, rgba(17,24,39,0.98) 18%);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 24px rgba(2, 6, 23, 0.22);
+    }
+
+    .grid-2 { display:grid; grid-template-columns: 1.35fr 1fr; gap:12px; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .stack { display:flex; flex-direction:column; gap:8px; }
+    .quick-actions { display:grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap:8px; }
+    .quick-actions button { width:100%; }
+
+    .toggle {
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      border:1px solid #475569;
+      border-radius:999px;
+      padding:4px 10px;
+      background:#0b1220;
+      color:#cbd5e1;
+      font-size:12px;
+    }
+    .toggle input { min-height:auto; padding:0; width:14px; height:14px; }
+
+    input, select, button {
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid #4a5a72;
+      background: #0b1220;
+      color: var(--text);
+      min-height: 37px;
+      font-size: 13px;
+      transition: border-color 120ms ease, box-shadow 120ms ease, filter 120ms ease, transform 80ms ease;
+    }
+
+    input::placeholder { color: #8294ab; }
+
+    input:focus-visible,
+    select:focus-visible,
+    button:focus-visible {
+      outline: none;
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+    }
+
+    button {
+      cursor: pointer;
+      background: var(--blue);
+      border-color: #2563eb;
+      color: #f8fbff;
+      font-weight: 610;
+    }
+
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: translateY(1px); }
+
+    button.alt {
+      background:#0b1220;
+      border-color:#4a5a72;
+      color:#d6e2f5;
+    }
+
+    button.alt:hover {
+      filter: brightness(1.12);
+      border-color:#6b7e9b;
+    }
+
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .muted { color:var(--muted); }
+
+    .kpis { display:grid; gap:10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+
+    .kpi {
+      background:var(--chip);
+      border:1px solid var(--line-soft);
+      border-radius:11px;
+      padding:11px;
+    }
+
+    .kpi .label {
+      color:var(--muted);
+      font-size:11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi .value { font-size:20px; font-weight:650; margin-top:6px; }
+
+    #fieldMap { height: 500px; border:1px solid var(--line); border-radius:11px; }
+    .draw-help { font-size:12px; color:var(--muted); margin-top:8px; }
+
+    .layer-grid { display:grid; gap:10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+
+    .layer-card {
+      background:var(--chip);
+      border:1px solid var(--line-soft);
+      border-radius:11px;
+      padding:10px;
+    }
+    .layer-card.active { border-color:#60a5fa; box-shadow:0 0 0 2px rgba(96,165,250,0.15) inset; }
+
+    .layer-head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; }
+    .layer-chip { background:#1e293b; border:1px solid #4f627d; color:#d0ddf2; border-radius:999px; font-size:11px; padding:2px 8px; }
+    .layer-desc { color:var(--muted); font-size:12px; min-height:32px; }
+
+    .opacity-row { display:flex; align-items:center; gap:8px; margin-top:6px; }
+    .opacity-row input[type="range"] { flex:1; padding:0; }
+    .legend-bar { height:10px; border-radius:6px; border:1px solid #475569; margin-top:8px; }
+    .legend-labels { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; margin-top:4px; }
+    .legend-tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .legend-tag { border:1px solid #556a86; border-radius:6px; padding:2px 6px; font-size:11px; color:#cbd5e1; }
+
+    .badges { display:flex; gap:8px; flex-wrap:wrap; }
+
+    .badge {
+      border:1px solid #4d617d;
+      background:#0b1220;
+      border-radius:999px;
+      padding:4px 10px;
+      font-size:12px;
+      color:#d4e0f2;
+    }
+
+    .exp-badge { border-color:#c026d3; color:#f5d0fe; }
+    .trust-chip { border:1px solid #475569; border-radius:999px; padding:2px 8px; font-size:11px; color:#cbd5e1; }
+    .layer-mini-grid { display:grid; gap:10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .layer-mini { background:#020617; border:1px solid #334155; border-radius:10px; padding:10px; }
+    .layer-mini .name { font-size:12px; color:#a8bdd8; }
+    .layer-mini .v { font-size:22px; font-weight:650; margin:4px 0; }
+
+    .timeline { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .timeline input[type="range"] { flex:1; min-width:190px; accent-color:#3b82f6; }
+    .timeline .scene-label { font-size:12px; color:var(--muted); min-width:120px; text-align:right; }
+
+    table {
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      background: rgba(2, 6, 23, 0.36);
+      border:1px solid var(--line-soft);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    th, td {
+      border-bottom:1px solid rgba(78,96,122,0.65);
+      padding:9px 8px;
+      font-size:13px;
+      text-align:left;
+    }
+
+    thead th {
+      background: rgba(20, 34, 56, 0.82);
+      color: #d9e6fb;
+      font-weight: 620;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    tbody tr:nth-child(even) td { background: rgba(17, 26, 44, 0.35); }
+    tbody tr:hover td { background: rgba(37, 99, 235, 0.10); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    pre {
+      white-space:pre-wrap;
+      background:var(--chip);
+      border:1px solid var(--line-soft);
+      border-radius:10px;
+      padding:11px;
+    }
+
+    .leaflet-image-layer.layer-ndvi { filter: contrast(1.18) saturate(1.18); }
+    .leaflet-image-layer.layer-ndmi { filter: contrast(1.16) saturate(1.14); }
+    .leaflet-image-layer.layer-sm { filter: contrast(1.16) saturate(1.12); }
+    .leaflet-image-layer.layer-evi { filter: contrast(1.14) saturate(1.15); }
+    .leaflet-image-layer.layer-ndre { filter: contrast(1.17) saturate(1.14); }
+    .leaflet-image-layer.layer-dmp {
+      filter: saturate(1.08) contrast(1.04) blur(0.45px);
+      image-rendering: auto;
+    }
+    .leaflet-image-layer.layer-dmp_proxy {
+      filter: saturate(1.14) contrast(1.12);
+      image-rendering: auto;
+    }
+
+    @media (max-width: 1180px) {
+      body { padding: 14px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      #fieldMap { height: 420px; }
+    }
+
+    @media (max-width: 760px) {
+      .quick-actions { grid-template-columns: 1fr; }
+      .timeline .scene-label { min-width: 100%; text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+  <h2>Irri Platform — IrriWatch-style Field Workspace</h2>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>Field Map + Layer Canvas</h3>
+      <div id="fieldMap"></div>
+      <div class="draw-help">Draw polygon to create a field. Layer stack is rendered over field footprint with per-layer opacity. Field fill tint reflects daily confidence/QA for selected scene date.</div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h3>Field Setup</h3>
+        <div class="row">
+          <input id="newFieldName" placeholder="Field name" value="Field A" />
+          <input id="newFarmId" placeholder="Farm ID" value="farm-1" />
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <select id="newCropType">
+            <option value="olive">olive</option>
+            <option value="almond">almond</option>
+            <option value="maize">maize</option>
+          </select>
+          <select id="newSoilType">
+            <option value="loam">loam</option>
+            <option value="sand">sand</option>
+            <option value="clay">clay</option>
+          </select>
+          <input id="newAreaHa" type="number" step="0.01" min="0" placeholder="Area ha" />
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button id="createFieldBtn">Create from Drawn Polygon</button>
+          <button id="clearDrawBtn" class="alt">Clear Drawing</button>
+        </div>
+        <p id="createFieldStatus" class="muted">Ready.</p>
+      </div>
+
+      <div class="card">
+        <h3>Data Controls</h3>
+        <div class="row">
+          <label>Field</label>
+          <select id="fieldSelect" style="min-width:250px"></select>
+          <input id="fieldId" type="number" min="1" value="1" style="width:88px" />
+          <button id="reloadFieldsBtn" class="alt">Reload</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <label>From</label>
+          <input id="fromDay" type="date" />
+          <label>To</label>
+          <input id="toDay" type="date" />
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button id="loadBtn">Load all</button>
+          <button id="loadRsBtn" class="alt">Load S2 charts</button>
+          <button id="recomputeBtn" class="alt">Recompute ET</button>
+          <label class="toggle" title="When enabled, switching field auto-loads data">
+            <input id="autoLoadSwitch" type="checkbox" checked />
+            Auto-load on field switch
+          </label>
+        </div>
+        <div class="quick-actions" style="margin-top:8px;">
+          <button id="ingestBtn" class="alt">Ingest satellite</button>
+          <button id="pipelineBtn" class="alt">Run full pipeline</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <label>Layer date</label>
+          <input id="layerDay" type="date" />
+          <button id="snapLatestBtn" class="alt">Use latest scene</button>
+        </div>
+        <div class="timeline">
+          <button id="firstSceneBtn" class="alt" title="First scene">⏮</button>
+          <button id="prevSceneBtn" class="alt" title="Previous scene">◀</button>
+          <button id="playPauseBtn" class="alt" title="Play/Pause timeline">▶ Play</button>
+          <button id="nextSceneBtn" class="alt" title="Next scene">▶</button>
+          <button id="lastSceneBtn" class="alt" title="Latest scene">⏭</button>
+          <input id="sceneSlider" type="range" min="0" max="0" step="1" value="0" disabled />
+          <select id="sceneSelect" style="min-width:150px"></select>
+          <span class="scene-label" id="scenePositionLabel">Scene -/-</span>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <span class="muted" style="font-size:12px; min-width:70px;">Basemap</span>
+          <label class="toggle"><input id="satelliteToggle" type="checkbox" /> Satellite</label>
+          <label class="toggle"><input id="streetsToggle" type="checkbox" checked /> Streets</label>
+          <label class="toggle" title="Dynamic P5–P95 stretch per field/day for stronger local contrast">
+            <input id="autoContrastToggle" type="checkbox" checked /> Auto contrast
+          </label>
+        </div>
+        <div class="badges" style="margin-top:8px;">
+          <span class="badge" id="sceneBadge">Scene: -</span>
+          <span class="badge" id="cloudBadge">Cloud: -</span>
+          <span class="badge" id="validBadge">Valid: -</span>
+          <span class="badge" id="confidenceBadge">Confidence: -</span>
+          <span class="badge" id="qaBadge">QA: -</span>
+          <span class="badge" id="activeLayersBadge">Active layers: 0</span>
+        </div>
+        <p id="status" class="muted">Ready.</p>
+    <p id="dataSourceStatus" class="muted">Data sources: checking...</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Layer Workspace (Map + Agronomic)</h3>
+    <div class="row" style="margin-bottom:10px; align-items:flex-start; gap:16px;">
+      <div id="layerQuickList" style="min-width:280px; max-width:360px; background:#020617; border:1px solid #334155; border-radius:10px; padding:10px;"></div>
+      <div class="muted" style="font-size:12px; max-width:520px;">All layers live in one workspace. Overlay map layers and backend agronomic layers are grouped below so users don’t have to hunt across different cards.</div>
+    </div>
+
+    <h3 style="margin-top:0;">Map Overlay Layers</h3>
+    <div id="layerCards" class="layer-grid"></div>
+
+    <h3 style="margin-top:14px;">Backend Agronomic Layers</h3>
+    <div id="backendLayerWorkspace" class="layer-grid"></div>
+
+    <div class="row" style="margin-top:12px; margin-bottom:10px;">
+      <label>Layer trend</label>
+      <select id="layerTrendSelect" style="min-width:280px"></select>
+      <span id="layerDataStatus" class="muted">Waiting for data...</span>
+    </div>
+    <div id="layerMiniGrid" class="layer-mini-grid"></div>
+    <canvas id="layerTrendChart" height="80" style="margin-top:10px;background:#020617;border:1px solid #334155;border-radius:10px;"></canvas>
+    <p class="muted" style="margin-top:8px;">Backend map support is shown only when raster metadata exists (no fake overlays).</p>
+  </div>
+
+  <div class="card">
+    <h3>KPI Summary</h3>
+    <div id="kpis" class="kpis"></div>
+  </div>
+
+  <div class="card">
+    <h3>S2 Vegetation & Moisture Trends</h3>
+    <canvas id="rsChart" height="90" style="margin-top:10px;background:#020617;border:1px solid #334155;border-radius:10px;"></canvas>
+    <p class="muted" style="margin-top:8px;">Tip: click any chart point to sync map layer date.</p>
+  </div>
+
+  <div class="card">
+    <h3>Latest Recommendation</h3>
+    <pre id="recommendationOut">{}</pre>
+  </div>
+
+  <div class="card">
+    <h3>Recent Daily Series (last 20 rows)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Day</th>
+          <th>ET0</th>
+          <th>ETa</th>
+          <th>ETf</th>
+          <th>DR</th>
+          <th>Conf</th>
+          <th>Penalty</th>
+          <th>QA Status</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody id="seriesBody"></tbody>
+    </table>
+  </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script>
+const fieldSelect = document.getElementById('fieldSelect');
+const fieldIdInput = document.getElementById('fieldId');
+const statusLine = document.getElementById('status');
+const dataSourceStatus = document.getElementById('dataSourceStatus');
+const kpis = document.getElementById('kpis');
+const recOut = document.getElementById('recommendationOut');
+const seriesBody = document.getElementById('seriesBody');
+const createFieldStatus = document.getElementById('createFieldStatus');
+const layerCards = document.getElementById('layerCards');
+const layerQuickList = document.getElementById('layerQuickList');
+const sceneBadge = document.getElementById('sceneBadge');
+const cloudBadge = document.getElementById('cloudBadge');
+const validBadge = document.getElementById('validBadge');
+const confidenceBadge = document.getElementById('confidenceBadge');
+const qaBadge = document.getElementById('qaBadge');
+const activeLayersBadge = document.getElementById('activeLayersBadge');
+const sceneSlider = document.getElementById('sceneSlider');
+const layerTrendSelect = document.getElementById('layerTrendSelect');
+const layerMiniGrid = document.getElementById('layerMiniGrid');
+const layerDataStatus = document.getElementById('layerDataStatus');
+const backendLayerWorkspace = document.getElementById('backendLayerWorkspace');
+const sceneSelect = document.getElementById('sceneSelect');
+const scenePositionLabel = document.getElementById('scenePositionLabel');
+const playPauseBtn = document.getElementById('playPauseBtn');
+const autoLoadSwitch = document.getElementById('autoLoadSwitch');
+const satelliteToggle = document.getElementById('satelliteToggle');
+const streetsToggle = document.getElementById('streetsToggle');
+const autoContrastToggle = document.getElementById('autoContrastToggle');
+
+const PREFS_KEY = 'irriwatch_dashboard_prefs_v1';
+
+let map, drawnItems, lastDrawnLayer = null;
+let rsChart = null;
+let fieldBoundaryLayer = null;
+const overlayByLayerId = new Map();
+
+let LAYER_REGISTRY = {};
+let BASEMAP_REGISTRY = {};
+let activeBasemapId = 'standard';
+let streetsOverlayVisible = true;
+const basemapLayers = new Map();
+let basemapControl = null;
+
+const TARGET_LAYER_KEYS = [
+  'dry_matter_production',
+  'dry_matter_proxy_highres',
+  'uniformity',
+  'leaf_nitrogen',
+  'soil_carbon_sequestration_estimate',
+];
+
+const MAP_TREND_DEFS = {
+  ndvi: { label: 'NDVI', getter: (r) => r.ndvi_p50, color: '#22c55e' },
+  ndmi: { label: 'NDMI', getter: (r) => r.ndmi_p50, color: '#38bdf8' },
+  sm: { label: 'SM Proxy', getter: (r) => r.sm_proxy_p50, color: '#f59e0b' },
+  ndre: { label: 'NDRE', getter: (r) => r.ndre_p50, color: '#ef4444' },
+  evi: { label: 'EVI', getter: (r) => r.evi_p50, color: '#a21caf' },
+};
+
+const appState = {
+  fieldBbox: null, // [minLon,minLat,maxLon,maxLat]
+  rsRows: [],
+  dailyByDay: {},
+  layerDay: null,
+  playbackTimer: null,
+  layerRefreshSeq: 0,
+  statusLockUntilMs: 0,
+  layerState: {},
+  layerPrepJobId: null,
+  layerPrepHintsByDay: {}, // { [requestedDay]: { [sourceLayer]: resolvedDay|null } }
+  layerProbeCache: new Map(), // key=url value=bool
+  backendLayers: {},
+  backendLayerCurrent: {},
+  backendLayerTimeseries: {},
+  backendLayerMapMeta: {},
+  autoContrast: true,
+};
+
+let layerTrendChart = null;
+
+function isoDay(d) { return d.toISOString().slice(0, 10); }
+function getFieldId() { return Number(fieldIdInput.value || 1); }
+
+function setStatus(message, opts = {}) {
+  const { level = 'info', lockMs = 0, force = false } = opts;
+  const now = Date.now();
+
+  if (!force && level === 'info' && now < appState.statusLockUntilMs) {
+    return;
+  }
+
+  statusLine.textContent = message;
+
+  if (level === 'error') {
+    appState.statusLockUntilMs = 0;
+    return;
+  }
+
+  if (lockMs > 0) {
+    appState.statusLockUntilMs = now + lockMs;
+  }
+}
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function savePrefs() {
+  const prefs = {
+    fieldId: getFieldId(),
+    fromDay: document.getElementById('fromDay').value || null,
+    toDay: document.getElementById('toDay').value || null,
+    layerDay: appState.layerDay || null,
+    autoLoad: !!autoLoadSwitch.checked,
+    basemapId: activeBasemapId,
+    streetsOverlayVisible: !!streetsOverlayVisible,
+    autoContrast: !!appState.autoContrast,
+    layerState: Object.fromEntries(Object.entries(appState.layerState).map(([id, s]) => [id, {
+      visible: !!s.visible,
+      opacity: Number(s.opacity),
+    }])),
+  };
+  localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+}
+
+function applyPrefs(prefs) {
+  if (!prefs) return;
+
+  if (prefs.fromDay) document.getElementById('fromDay').value = prefs.fromDay;
+  if (prefs.toDay) document.getElementById('toDay').value = prefs.toDay;
+  if (prefs.layerDay) {
+    appState.layerDay = prefs.layerDay;
+    document.getElementById('layerDay').value = prefs.layerDay;
+  }
+
+  if (typeof prefs.autoLoad === 'boolean') {
+    autoLoadSwitch.checked = prefs.autoLoad;
+  }
+  if (prefs.basemapId) {
+    activeBasemapId = prefs.basemapId;
+  }
+  if (typeof prefs.streetsOverlayVisible === 'boolean') {
+    streetsOverlayVisible = prefs.streetsOverlayVisible;
+  }
+  if (typeof prefs.autoContrast === 'boolean') {
+    appState.autoContrast = prefs.autoContrast;
+  }
+
+  if (prefs.layerState && typeof prefs.layerState === 'object') {
+    for (const [id, cfg] of Object.entries(prefs.layerState)) {
+      if (!appState.layerState[id]) continue;
+      if (typeof cfg.visible === 'boolean') appState.layerState[id].visible = cfg.visible;
+      if (typeof cfg.opacity === 'number' && Number.isFinite(cfg.opacity)) appState.layerState[id].opacity = Math.max(0, Math.min(1, cfg.opacity));
+    }
+  }
+}
+
+function setDefaultDates() {
+  const now = new Date();
+  const from = new Date(now.getTime() - 29 * 24 * 3600 * 1000);
+  document.getElementById('toDay').value = isoDay(now);
+  document.getElementById('fromDay').value = isoDay(from);
+}
+
+function ensureLayerStateFromRegistry() {
+  const existing = appState.layerState || {};
+  const next = {};
+  Object.entries(LAYER_REGISTRY).forEach(([id, def]) => {
+    const prev = existing[id] || {};
+    next[id] = {
+      visible: typeof prev.visible === 'boolean' ? prev.visible : !!def.defaultVisible,
+      opacity: Number.isFinite(prev.opacity) ? prev.opacity : Number(def.defaultOpacity || 0.8),
+      key: null,
+      resolvedDay: null,
+      fallback: false,
+      unavailable: false,
+      loading: false,
+      error: null,
+    };
+  });
+  appState.layerState = next;
+}
+
+async function loadMapConfig() {
+  try {
+    const res = await fetch('/v1/dashboard/map/config');
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.detail || 'map config unavailable');
+
+    LAYER_REGISTRY = Object.fromEntries((data.layers || []).map((layer) => [layer.id, {
+      title: layer.title,
+      sourceLayer: layer.source_layer,
+      defaultVisible: !!layer.default_visible,
+      defaultOpacity: Number(layer.default_opacity || 0.8),
+      description: layer.description,
+      type: layer.type,
+      minLabel: layer.min_label,
+      maxLabel: layer.max_label,
+      gradient: layer.gradient,
+      tags: layer.tags || [],
+      tagColors: layer.tag_colors || [],
+    }]));
+
+    BASEMAP_REGISTRY = Object.fromEntries((data.basemaps || []).map((b) => [b.id, b]));
+    activeBasemapId = data.default_basemap || 'standard';
+    ensureLayerStateFromRegistry();
+  } catch (err) {
+    LAYER_REGISTRY = {
+      ndvi: { title: 'NDVI', sourceLayer: 'ndvi', defaultVisible: true, defaultOpacity: 0.82, description: 'Vegetation vigor', type: 'gradient', minLabel: 'Bare / weak', maxLabel: 'Dense / healthy', gradient: 'linear-gradient(90deg,#7f1d1d 0%,#d73027 14%,#fc8d59 28%,#fee08b 42%,#d9ef8b 58%,#66bd63 72%,#1a9850 86%,#2c7fb8 100%)' },
+      ndmi: { title: 'NDMI', sourceLayer: 'ndmi', defaultVisible: false, defaultOpacity: 0.78, description: 'Moisture status', type: 'gradient', minLabel: 'Drier', maxLabel: 'Wetter', gradient: 'linear-gradient(90deg,#a50026 0%,#ef623f 18%,#fee08b 34%,#abdda4 52%,#66c2a5 70%,#3288bd 86%,#2b54a5 100%)', tags: ['9-step classed', 'moisture contrast'], tagColors: ['#f97316', '#38bdf8'] },
+      sm: { title: 'SM Proxy', sourceLayer: 'sm', defaultVisible: false, defaultOpacity: 0.75, description: 'Soil moisture proxy', type: 'gradient', minLabel: 'Drier', maxLabel: 'Wetter', gradient: 'linear-gradient(90deg,#5c341f 0%,#8c510a 18%,#dfc27d 36%,#f6e8c3 52%,#a6d96a 70%,#1a9641 86%,#006d2c 100%)' },
+      ndre: { title: 'NDRE', sourceLayer: 'ndre', defaultVisible: false, defaultOpacity: 0.70, description: 'Red-edge response', type: 'gradient', minLabel: 'Stressed', maxLabel: 'High chlorophyll', gradient: 'linear-gradient(90deg,#67001f 0%,#b2182b 14%,#ef8a62 30%,#fddbc7 46%,#e6f5a9 62%,#78c679 78%,#238443 100%)' },
+      evi: { title: 'EVI', sourceLayer: 'evi', defaultVisible: false, defaultOpacity: 0.70, description: 'Enhanced vegetation index', type: 'gradient', minLabel: 'Low biomass', maxLabel: 'High biomass', gradient: 'linear-gradient(90deg,#313695 0%,#4575b4 14%,#74add1 30%,#abd9e9 46%,#e0f3f8 62%,#c7e9b4 78%,#41ab5d 100%)' },
+      dmp: { title: 'Dry Matter Production', sourceLayer: 'dmp', defaultVisible: false, defaultOpacity: 0.72, description: 'Copernicus BYOC dry matter production', type: 'gradient', minLabel: 'Low DMP', maxLabel: 'High DMP', gradient: 'linear-gradient(90deg,#440154 0%,#482777 16%,#3f4a8a 33%,#2c718e 50%,#21908d 66%,#5dc863 82%,#fde725 100%)', tags: ['Native 300m', 'Dekadal (10-day)', '9-step contrast'], tagColors: ['#f59e0b', '#6366f1', '#22c55e'] },
+      dmp_proxy: { title: 'DMP Proxy (High-Res)', sourceLayer: 'dmp_proxy', defaultVisible: false, defaultOpacity: 0.80, description: 'Sentinel-2 high-resolution productivity proxy', type: 'gradient', minLabel: 'Lower productivity', maxLabel: 'Higher productivity', gradient: 'linear-gradient(90deg,#440154 0%,#482777 16%,#3f4a8a 33%,#2c718e 50%,#21908d 66%,#5dc863 82%,#fde725 100%)', tags: ['S2 10–20m', 'Derived proxy', 'DMP-calibrated when available'], tagColors: ['#22c55e', '#6366f1', '#f59e0b'] },
+    };
+    BASEMAP_REGISTRY = {
+      standard: { id: 'standard', title: 'Standard', kind: 'base', tile_url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', max_zoom: 19 },
+      satellite: { id: 'satellite', title: 'Satellite', kind: 'base', tile_url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: 'Tiles &copy; Esri', max_zoom: 20 },
+      streets: { id: 'streets', title: 'Streets', kind: 'overlay', tile_url: 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', attribution: '&copy; OpenStreetMap &copy; CARTO', max_zoom: 20, default_visible: true },
+    };
+    ensureLayerStateFromRegistry();
+    setStatus(`Map config fallback: ${err.message || err}`);
+  }
+}
+
+function syncBasemapToggleUi() {
+  if (satelliteToggle) satelliteToggle.checked = activeBasemapId === 'satellite';
+  if (streetsToggle) streetsToggle.checked = !!streetsOverlayVisible;
+}
+
+function applyBasemap(id) {
+  if (!BASEMAP_REGISTRY[id]) return;
+  activeBasemapId = id;
+
+  Object.entries(BASEMAP_REGISTRY).forEach(([key, cfg]) => {
+    const layer = basemapLayers.get(key);
+    if (!layer || cfg.kind !== 'base') return;
+    if (key === id) {
+      if (!map.hasLayer(layer)) layer.addTo(map);
+      layer.setZIndex(100);
+    } else if (map.hasLayer(layer)) {
+      map.removeLayer(layer);
+    }
+  });
+
+  const streets = basemapLayers.get('streets');
+  if (streets) {
+    if (streetsOverlayVisible) {
+      if (!map.hasLayer(streets)) streets.addTo(map);
+      streets.setZIndex(220);
+    } else if (map.hasLayer(streets)) {
+      map.removeLayer(streets);
+    }
+  }
+
+  syncBasemapToggleUi();
+  savePrefs();
+}
+
+function buildBasemapControl() {
+  if (basemapControl) map.removeControl(basemapControl);
+  const items = Object.entries(BASEMAP_REGISTRY);
+  const baseLayers = {};
+  const overlayLayers = {};
+
+  items.forEach(([id, cfg]) => {
+    const lyr = L.tileLayer(cfg.tile_url, { attribution: cfg.attribution || '', maxZoom: cfg.max_zoom || 20 });
+    basemapLayers.set(id, lyr);
+    if ((cfg.kind || 'base') === 'overlay') {
+      overlayLayers[cfg.title || id] = lyr;
+      if (cfg.default_visible && streetsOverlayVisible == null) streetsOverlayVisible = true;
+    } else {
+      baseLayers[cfg.title || id] = lyr;
+    }
+  });
+
+  basemapControl = L.control.layers(baseLayers, overlayLayers, { collapsed: true, position: 'topright' }).addTo(map);
+
+  map.on('baselayerchange', (ev) => {
+    const hit = items.find(([, cfg]) => (cfg.title || cfg.id) === ev.name && (cfg.kind || 'base') === 'base');
+    if (hit) {
+      activeBasemapId = hit[0];
+      syncBasemapToggleUi();
+      savePrefs();
+    }
+  });
+
+  map.on('overlayadd', (ev) => {
+    if (ev.name === 'Streets') {
+      streetsOverlayVisible = true;
+      syncBasemapToggleUi();
+      savePrefs();
+    }
+  });
+  map.on('overlayremove', (ev) => {
+    if (ev.name === 'Streets') {
+      streetsOverlayVisible = false;
+      syncBasemapToggleUi();
+      savePrefs();
+    }
+  });
+
+  applyBasemap(activeBasemapId);
+}
+
+function initMap() {
+  map = L.map('fieldMap').setView([38.72, -9.14], 10);
+  buildBasemapControl();
+
+  map.createPane('fieldBoundaryPane');
+  map.getPane('fieldBoundaryPane').style.zIndex = 650;
+
+  drawnItems = new L.FeatureGroup();
+  map.addLayer(drawnItems);
+
+  const drawControl = new L.Control.Draw({
+    draw: {
+      polyline: false,
+      rectangle: false,
+      circle: false,
+      marker: false,
+      circlemarker: false,
+      polygon: { allowIntersection: false, showArea: true }
+    },
+    edit: {
+      featureGroup: drawnItems,
+      remove: true
+    }
+  });
+  map.addControl(drawControl);
+
+  map.on(L.Draw.Event.CREATED, function (event) {
+    drawnItems.clearLayers();
+    const layer = event.layer;
+    drawnItems.addLayer(layer);
+    lastDrawnLayer = layer;
+    createFieldStatus.textContent = 'Polygon drawn. Ready to create field.';
+  });
+
+  map.on(L.Draw.Event.EDITED, function () {
+    const layers = drawnItems.getLayers();
+    lastDrawnLayer = layers.length ? layers[0] : null;
+  });
+
+  map.on(L.Draw.Event.DELETED, function () {
+    lastDrawnLayer = null;
+    createFieldStatus.textContent = 'Drawing cleared.';
+  });
+}
+
+function polygonToWkt(layer) {
+  const gj = layer.toGeoJSON();
+  if (!gj || !gj.geometry || gj.geometry.type !== 'Polygon') {
+    throw new Error('Only Polygon is supported for field creation.');
+  }
+  const ring = gj.geometry.coordinates[0];
+  const ensureClosed = ring.length && (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1])
+    ? [...ring, ring[0]]
+    : ring;
+  const coordText = ensureClosed.map(([lon, lat]) => `${lon} ${lat}`).join(', ');
+  return `MULTIPOLYGON(((${coordText})))`;
+}
+
+async function parseApiResponse(res) {
+  const raw = await res.text();
+  try {
+    return { ok: res.ok, status: res.status, data: raw ? JSON.parse(raw) : null, raw };
+  } catch {
+    return { ok: res.ok, status: res.status, data: null, raw };
+  }
+}
+
+async function createFieldFromMap() {
+  try {
+    if (!lastDrawnLayer) {
+      createFieldStatus.textContent = 'Draw a polygon first.';
+      return;
+    }
+
+    const payload = {
+      name: document.getElementById('newFieldName').value || 'New Field',
+      farm_id: document.getElementById('newFarmId').value || 'farm-1',
+      crop_type: document.getElementById('newCropType').value || 'olive',
+      soil_type: document.getElementById('newSoilType').value || 'loam',
+      area_ha: document.getElementById('newAreaHa').value ? Number(document.getElementById('newAreaHa').value) : null,
+      geom_wkt: polygonToWkt(lastDrawnLayer)
+    };
+
+    createFieldStatus.textContent = 'Creating field...';
+    const res = await fetch('/v1/fields', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const parsed = await parseApiResponse(res);
+    const data = parsed.data || {};
+
+    if (!parsed.ok) {
+      const msg = data.detail || parsed.raw || `HTTP ${parsed.status}`;
+      createFieldStatus.textContent = `Create failed: ${msg}`;
+      return;
+    }
+
+    createFieldStatus.textContent = `Field created: #${data.id} ${data.name}`;
+    await loadFields();
+    fieldIdInput.value = data.id;
+    await loadFieldGeometry();
+  } catch (err) {
+    createFieldStatus.textContent = `Create failed: ${err.message || err}`;
+  }
+}
+
+async function loadDataSourceStatus() {
+  try {
+    const res = await fetch('/v1/ops/data-sources');
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      dataSourceStatus.textContent = 'Data sources: unavailable';
+      return;
+    }
+    const landsat = d.landsat_enabled ? 'ON' : 'OFF';
+    const sh = d.sentinelhub_configured ? 'configured' : 'missing credentials';
+    dataSourceStatus.textContent = `Data sources: Sentinel Hub ${sh}; Landsat ${landsat}`;
+  } catch {
+    dataSourceStatus.textContent = 'Data sources: unavailable';
+  }
+}
+
+async function loadFields() {
+  const res = await fetch('/v1/fields');
+  const data = await res.json();
+  fieldSelect.innerHTML = '';
+  if (!res.ok || !Array.isArray(data) || !data.length) {
+    fieldSelect.innerHTML = '<option value="">No fields</option>';
+    return;
+  }
+
+  for (const f of data) {
+    const opt = document.createElement('option');
+    opt.value = String(f.id);
+    opt.textContent = `#${f.id} — ${f.name} (${f.crop_type})`;
+    fieldSelect.appendChild(opt);
+  }
+
+  const prefs = loadPrefs() || {};
+  const preferredId = String(prefs.fieldId || fieldIdInput.value || data[0].id);
+  const hasPreferred = data.some(f => String(f.id) === preferredId);
+  const chosen = hasPreferred ? preferredId : String(data[0].id);
+
+  fieldSelect.value = chosen;
+  fieldIdInput.value = Number(chosen);
+}
+
+async function loadFieldGeometry() {
+  const fieldId = getFieldId();
+  const res = await fetch(`/v1/dashboard/fields/${fieldId}/geometry`);
+  const data = await res.json();
+  if (!res.ok) {
+    setStatus(`Geometry load failed: ${data.detail || 'unknown error'}`, { level: 'error' });
+    return;
+  }
+
+  appState.fieldBbox = data.bbox || null;
+
+  if (fieldBoundaryLayer) {
+    map.removeLayer(fieldBoundaryLayer);
+    fieldBoundaryLayer = null;
+  }
+
+  if (data.geometry) {
+    fieldBoundaryLayer = L.geoJSON(data.geometry, {
+      pane: 'fieldBoundaryPane',
+      style: { color: '#93c5fd', weight: 2.5, fillOpacity: 0.03 }
+    }).addTo(map);
+    fieldBoundaryLayer.bringToFront();
+    map.fitBounds(fieldBoundaryLayer.getBounds(), { padding: [18, 18] });
+  }
+
+  updateSceneBadge();
+  await refreshMapLayers(true);
+}
+
+fieldSelect.addEventListener('change', async () => {
+  fieldIdInput.value = fieldSelect.value || 1;
+  savePrefs();
+  if (autoLoadSwitch.checked) {
+    await loadAllData();
+  } else {
+    await loadFieldGeometry();
+  }
+});
+
+function metric(label, value) {
+  const d = document.createElement('div');
+  d.className = 'kpi';
+  d.innerHTML = `<div class="label">${label}</div><div class="value">${value ?? '-'}</div>`;
+  return d;
+}
+
+function renderKpis(data) {
+  kpis.innerHTML = '';
+  const m = data.kpis || {};
+  const qa = m.qa_status_counts || {};
+  const qaText = `ok:${qa.ok || 0} watch:${qa.watch || 0} poor:${qa.poor || 0} critical:${qa.critical || 0}`;
+  kpis.appendChild(metric('ET0 Sum (mm)', m.et0_sum_mm));
+  kpis.appendChild(metric('ETa Sum (mm)', m.eta_sum_mm));
+  kpis.appendChild(metric('Rain Sum (mm)', m.rain_sum_mm));
+  kpis.appendChild(metric('Irrigation Effective (mm)', m.irrigation_eff_sum_mm));
+  kpis.appendChild(metric('Latest DR (mm)', m.dr_latest_mm));
+  kpis.appendChild(metric('Avg Confidence', m.confidence_avg));
+  kpis.appendChild(metric('Avg Raw Confidence', m.confidence_raw_avg));
+  kpis.appendChild(metric('Avg Uncertainty Penalty', m.uncertainty_penalty_avg));
+  kpis.appendChild(metric('QA Counts', qaText));
+}
+
+function renderSeries(data) {
+  seriesBody.innerHTML = '';
+  const series = (data.series || []).slice(-20).reverse();
+  for (const r of series) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.day}</td>
+      <td>${Number(r.et0_mm).toFixed(2)}</td>
+      <td>${Number(r.eta_mm).toFixed(2)}</td>
+      <td>${Number(r.etf).toFixed(2)}</td>
+      <td>${Number(r.dr_mm).toFixed(2)}</td>
+      <td>${Number(r.confidence_score).toFixed(2)}</td>
+      <td>${r.uncertainty_penalty == null ? '-' : Number(r.uncertainty_penalty).toFixed(4)}</td>
+      <td>${r.qa_status || '-'}</td>
+      <td>${r.et_source}</td>
+    `;
+    seriesBody.appendChild(tr);
+  }
+}
+
+function parseProvenanceMeta(txt) {
+  const out = {};
+  if (!txt) return out;
+  String(txt).split(';').forEach((kv) => {
+    const [k, ...rest] = kv.split('=');
+    if (!k || !rest.length) return;
+    out[k.trim()] = rest.join('=').trim();
+  });
+  return out;
+}
+
+function trustColor(trust) {
+  if (trust === 'EXTERNAL_PRODUCT') return '#16a34a';
+  if (trust === 'DERIVED_MODEL') return '#0ea5e9';
+  if (trust === 'EXPERIMENTAL_MODEL') return '#c026d3';
+  return '#64748b';
+}
+
+function fmtTs(ts) {
+  if (!ts) return '-';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return String(ts);
+  return d.toISOString().slice(0, 16).replace('T', ' ');
+}
+
+function legendStyleLabel(style) {
+  if (!style) return '-';
+  return String(style).replace(/_/g, ' ');
+}
+
+function layerUiState(def, cur, mapMeta, tsRows) {
+  const st = cur?.status || '';
+  if (st) {
+    if (st === 'READY_WITH_DATA') return st;
+    if (st === 'READY_NO_DATA_YET') {
+      if (mapMeta?.raster_available && (cur?.value == null)) return 'MAP_AVAILABLE_VALUE_PENDING';
+      return st;
+    }
+    if (st === 'EXPERIMENTAL_UNAVAILABLE') return st;
+    if (st === 'PROVIDER_NOT_CONNECTED') return st;
+    if (st === 'SOURCE_INPUT_MISSING') return st;
+    if (st === 'COMPUTATION_FAILED') return st;
+  }
+  if (def?.experimental_flag && (cur?.value == null)) return 'EXPERIMENTAL_UNAVAILABLE';
+  if (!mapMeta?.raster_available && def?.supports_raster) return 'MAP_NOT_AVAILABLE';
+  if (mapMeta?.raster_available && cur?.value == null) return 'MAP_AVAILABLE_VALUE_PENDING';
+  if (!tsRows || !tsRows.length) return 'TIMESERIES_NOT_AVAILABLE';
+  if (cur?.value == null) return 'READY_NO_DATA_YET';
+  return 'READY_WITH_DATA';
+}
+
+function layerUiStateLabel(state) {
+  const labels = {
+    READY_WITH_DATA: 'Ready with data',
+    READY_NO_DATA_YET: 'No data yet',
+    EXPERIMENTAL_UNAVAILABLE: 'Experimental unavailable',
+    PROVIDER_NOT_CONNECTED: 'Provider not connected',
+    SOURCE_INPUT_MISSING: 'Source input missing',
+    COMPUTATION_FAILED: 'Computation failed',
+    MAP_NOT_AVAILABLE: 'Map not available',
+    TIMESERIES_NOT_AVAILABLE: 'Timeseries not available',
+    MAP_AVAILABLE_VALUE_PENDING: 'Map available, field value pending',
+  };
+  return labels[state] || state || 'Unknown';
+}
+
+function refreshLayerTrendSelectOptions() {
+  const prev = layerTrendSelect?.value || '';
+  layerTrendSelect.innerHTML = TARGET_LAYER_KEYS.map((k) => {
+    const d = appState.backendLayers[k];
+    const name = d?.display_name || k;
+    return `<option value="${k}">${name}</option>`;
+  }).join('');
+
+  if (prev && layerTrendSelect.querySelector(`option[value="${prev}"]`)) {
+    layerTrendSelect.value = prev;
+  } else {
+    layerTrendSelect.value = TARGET_LAYER_KEYS[0];
+  }
+}
+
+async function loadBackendLayerDefinitions() {
+  try {
+    const res = await fetch('/v1/layers');
+    const data = await res.json();
+    if (!res.ok || !Array.isArray(data)) throw new Error(data.detail || 'layers unavailable');
+    appState.backendLayers = Object.fromEntries(
+      data.filter((l) => TARGET_LAYER_KEYS.includes(l.layer_key)).map((l) => [l.layer_key, l])
+    );
+  } catch (err) {
+    appState.backendLayers = {};
+    layerDataStatus.textContent = `Layer definitions unavailable: ${err.message || err}`;
+  }
+
+  refreshLayerTrendSelectOptions();
+  renderBackendLayerWorkspace();
+}
+
+async function recomputeBackendLayer(layerKey) {
+  const fieldId = getFieldId();
+  if (!layerKey) return;
+  layerDataStatus.textContent = `Recomputing ${layerKey}...`;
+  try {
+    const res = await fetch(`/v1/fields/${fieldId}/layers/${layerKey}/recompute`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.detail || 'recompute failed');
+    await new Promise((r) => setTimeout(r, 1400));
+    await loadBackendLayerData();
+    layerDataStatus.textContent = `Recomputed ${appState.backendLayers[layerKey]?.display_name || layerKey}.`;
+  } catch (err) {
+    layerDataStatus.textContent = `Recompute failed: ${err.message || err}`;
+  }
+}
+
+function renderBackendLayerWorkspace() {
+  if (!backendLayerWorkspace) return;
+  const selected = layerTrendSelect?.value || TARGET_LAYER_KEYS[0];
+  backendLayerWorkspace.innerHTML = TARGET_LAYER_KEYS.map((k) => {
+    const def = appState.backendLayers[k] || {};
+    const cur = appState.backendLayerCurrent[k] || {};
+    const mm = appState.backendLayerMapMeta[k] || {};
+    const trust = cur.trust_classification || def.trust_classification || '-';
+    const exp = !!cur.experimental_flag || !!def.experimental_flag;
+    const conf = cur.confidence == null ? '-' : `${Number(cur.confidence).toFixed(0)}%`;
+    const mapCapable = !!def.supports_raster;
+    const mapAvailable = !!mm.raster_available;
+    const state = layerUiState(def, cur, mm, appState.backendLayerTimeseries[k] || []);
+
+    return `
+      <div class="layer-card ${selected === k ? 'active' : ''}" data-backend-layer-key="${k}" style="cursor:pointer;">
+        <div class="layer-head">
+          <strong>${def.display_name || k}</strong>
+          <div class="row" style="gap:6px;">
+            <span class="layer-chip" style="border-color:${trustColor(trust)}">${trust}</span>
+            ${exp ? '<span class="layer-chip exp-badge">Experimental</span>' : ''}
+          </div>
+        </div>
+        <div class="layer-desc">${def.source_type || 'layer'} · confidence ${conf} · ${layerUiStateLabel(state)}</div>
+        <div class="legend-tags">
+          <span class="legend-tag">${mapCapable ? 'Map-capable' : 'Field-only'}</span>
+          <span class="legend-tag">${mapAvailable ? 'Raster available' : 'No raster metadata'}</span>
+          <span class="legend-tag">Unit: ${cur.unit || def.unit || '-'}</span>
+          ${cur.status_reason ? `<span class="legend-tag">Reason: ${cur.status_reason}</span>` : ''}
+        </div>
+        ${(k === 'dry_matter_production' || k === 'dry_matter_proxy_highres' || state === 'MAP_AVAILABLE_VALUE_PENDING') ? `<div class="row" style="margin-top:8px;"><button class="alt" data-recompute-layer="${k}" style="min-height:28px; padding:4px 8px;">Recompute ${def.display_name || k}</button></div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  backendLayerWorkspace.querySelectorAll('[data-backend-layer-key]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const key = el.getAttribute('data-backend-layer-key');
+      if (!key || !layerTrendSelect) return;
+      layerTrendSelect.value = key;
+      renderBackendLayerWorkspace();
+      renderLayerTrend();
+      layerDataStatus.textContent = `Selected ${appState.backendLayers[key]?.display_name || key}.`;
+    });
+  });
+
+  backendLayerWorkspace.querySelectorAll('[data-recompute-layer]').forEach((el) => {
+    el.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const key = el.getAttribute('data-recompute-layer');
+      await recomputeBackendLayer(key);
+    });
+  });
+}
+
+function renderBackendLayerCards() {
+  const keys = TARGET_LAYER_KEYS;
+  layerMiniGrid.innerHTML = keys.map((k) => {
+    const def = appState.backendLayers[k] || {};
+    const cur = appState.backendLayerCurrent[k] || {};
+    const mm = appState.backendLayerMapMeta[k] || {};
+    const trust = cur.trust_classification || def.trust_classification || '-';
+    const v = cur.value == null ? '—' : Number(cur.value).toFixed(2);
+    const unit = cur.unit || def.unit || '-';
+    const conf = cur.confidence == null ? '-' : `${Number(cur.confidence).toFixed(0)}%`;
+    const exp = !!cur.experimental_flag || !!def.experimental_flag;
+    const prov = parseProvenanceMeta(cur.provenance || '');
+    const state = layerUiState(def, cur, mm, appState.backendLayerTimeseries[k] || []);
+    const source = prov.source_dataset || mm.source_dataset || def.provider_or_model || '-';
+    const modelVersion = prov.model_version || '-';
+    const aggregationType = cur.aggregation_type || prov.aggregation_type || prov.aggregation || '-';
+    const periodsIncluded = cur.periods_included || prov.periods_included || '-';
+    const mapText = mm.raster_available ? `Raster ✓ (${mm.resolution_m || '?'}m)` : 'Raster: unavailable';
+    const updatedAt = fmtTs(cur.timestamp);
+    const legendStyle = legendStyleLabel(def.legend_style);
+    return `
+      <div class="layer-mini">
+        <div class="row" style="justify-content:space-between;">
+          <div class="name">${def.display_name || k}</div>
+          <span class="trust-chip" style="border-color:${trustColor(trust)}">${trust}</span>
+        </div>
+        <div class="v">${v} <span style="font-size:14px;color:#9db0c7;">${unit}</span></div>
+        <div class="row" style="gap:6px; margin:4px 0 6px;">
+          <span class="badge">Conf: ${conf}</span>
+          <span class="badge">State: ${layerUiStateLabel(state)}</span>
+          ${exp ? '<span class="badge exp-badge">Experimental</span>' : ''}
+        </div>
+        <div class="muted" style="font-size:12px;">Source: ${source}</div>
+        ${modelVersion !== '-' ? `<div class="muted" style="font-size:12px;">Model: ${modelVersion}</div>` : ''}
+        <div class="muted" style="font-size:12px;">Legend: ${legendStyle}</div>
+        <div class="muted" style="font-size:12px;">Aggregation: ${aggregationType} (periods: ${periodsIncluded})</div>
+        <div class="muted" style="font-size:12px;">Updated: ${updatedAt}</div>
+        <div class="muted" style="font-size:12px;">${mapText}</div>
+        ${cur.status_reason ? `<div class="muted" style="font-size:12px;">Reason: ${cur.status_reason}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function renderLayerTrend() {
+  const key = layerTrendSelect.value || TARGET_LAYER_KEYS[0];
+  const rows = appState.backendLayerTimeseries[key] || [];
+  const labels = rows.map((r) => (r.timestamp || '').slice(0, 10));
+  const vals = rows.map((r) => r.value);
+
+  if (!rows.length) {
+    const def = appState.backendLayers[key] || {};
+    const cur = appState.backendLayerCurrent[key] || {};
+    const mm = appState.backendLayerMapMeta[key] || {};
+    const state = layerUiState(def, cur, mm, rows);
+    layerDataStatus.textContent = `${layerUiStateLabel(state)} for ${appState.backendLayers[key]?.display_name || key}${cur.status_reason ? ` (${cur.status_reason})` : ''}.`;
+  }
+
+  const ctx = document.getElementById('layerTrendChart').getContext('2d');
+  if (layerTrendChart) layerTrendChart.destroy();
+  layerTrendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: (appState.backendLayers[key]?.display_name || key),
+        data: vals,
+        borderColor: '#60a5fa',
+        tension: 0.25,
+        pointRadius: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: '#e2e8f0' } } },
+      scales: {
+        x: { ticks: { color: '#94a3b8' } },
+        y: { ticks: { color: '#94a3b8' } }
+      }
+    }
+  });
+}
+
+async function loadBackendLayerData() {
+  const fieldId = getFieldId();
+  layerDataStatus.textContent = 'Loading layer values...';
+
+  try {
+    const currentRes = await fetch(`/v1/fields/${fieldId}/layers/current`);
+    const currentRows = await currentRes.json();
+    if (!currentRes.ok || !Array.isArray(currentRows)) throw new Error(currentRows.detail || 'current unavailable');
+
+    appState.backendLayerCurrent = Object.fromEntries(
+      currentRows.filter((r) => TARGET_LAYER_KEYS.includes(r.layer_key)).map((r) => [r.layer_key, r])
+    );
+
+    await Promise.all(TARGET_LAYER_KEYS.map(async (k) => {
+      const [tsRes, mmRes] = await Promise.all([
+        fetch(`/v1/fields/${fieldId}/layers/${k}/timeseries`),
+        fetch(`/v1/fields/${fieldId}/layers/${k}/map-metadata`),
+      ]);
+      const ts = await tsRes.json();
+      const mm = await mmRes.json();
+      appState.backendLayerTimeseries[k] = (tsRes.ok && Array.isArray(ts)) ? ts : [];
+      appState.backendLayerMapMeta[k] = (mmRes.ok && mm && typeof mm === 'object') ? mm : { raster_available: false };
+    }));
+
+    refreshLayerTrendSelectOptions();
+    renderBackendLayerCards();
+    renderBackendLayerWorkspace();
+    renderLayerTrend();
+    layerDataStatus.textContent = 'Layer data loaded.';
+  } catch (err) {
+    layerDataStatus.textContent = `Layer data error: ${err.message || err}`;
+  }
+}
+
+async function loadDashboard() {
+  const fieldId = getFieldId();
+  const fromDay = document.getElementById('fromDay').value;
+  const toDay = document.getElementById('toDay').value;
+
+  setStatus('Loading dashboard...');
+  const url = `/v1/dashboard/fields/${fieldId}/overview?from_day=${fromDay}&to_day=${toDay}`;
+  const res = await fetch(url);
+  const data = await res.json();
+
+  if (!res.ok) {
+    setStatus(`Error: ${data.detail || 'failed to load'}`, { level: 'error' });
+    return;
+  }
+
+  renderKpis(data);
+  recOut.textContent = JSON.stringify(data.latest_recommendation || null, null, 2);
+  renderSeries(data);
+
+  appState.dailyByDay = Object.fromEntries((data.series || []).map(r => [r.day, r]));
+  updateSceneBadge();
+
+  setStatus(`Loaded ${data.series?.length || 0} rows for field #${fieldId}.`);
+}
+
+async function loadAllData() {
+  await loadFieldGeometry();
+  await loadDashboard();
+  await loadRsSeries();
+  await loadBackendLayerData();
+  savePrefs();
+}
+
+async function recomputeNow() {
+  const fieldId = getFieldId();
+  setStatus(`Running recompute for field #${fieldId}...`, { force: true });
+  const res = await fetch(`/v1/jobs/recompute-field/${fieldId}`, { method: 'POST' });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    setStatus(`Recompute error: ${data.detail || 'failed'}`, { level: 'error', force: true });
+    return;
+  }
+  setStatus(`Recompute completed for field #${fieldId}. Reloading...`, { lockMs: 3500, force: true });
+  await loadAllData();
+}
+
+async function ingestSatelliteNow() {
+  const fieldId = getFieldId();
+  setStatus(`Running satellite ingest for field #${fieldId}...`, { force: true });
+  const res = await fetch(`/v1/jobs/ingest-satellite/${fieldId}`, { method: 'POST' });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    setStatus(`Ingest error: ${data.detail || 'failed'}`, { level: 'error', force: true });
+    return;
+  }
+  setStatus(`Ingest completed for field #${fieldId}. Refreshing S2...`, { lockMs: 3500, force: true });
+  await loadRsSeries();
+  await refreshMapLayers(true);
+}
+
+async function runPipelineNow() {
+  const fieldId = getFieldId();
+  const fromDay = document.getElementById('fromDay').value;
+  const toDay = document.getElementById('toDay').value;
+
+  let daysBack = 45;
+  let daysForward = 7;
+  if (fromDay && toDay) {
+    const from = new Date(fromDay);
+    const to = new Date(toDay);
+    const now = new Date();
+    const d0 = Math.floor((now.getTime() - from.getTime()) / (24 * 3600 * 1000));
+    const d1 = Math.floor((to.getTime() - now.getTime()) / (24 * 3600 * 1000));
+    if (Number.isFinite(d0)) daysBack = Math.max(1, Math.min(120, d0));
+    if (Number.isFinite(d1)) daysForward = Math.max(0, Math.min(21, d1));
+  }
+
+  setStatus(`Running full pipeline for field #${fieldId}...`, { force: true });
+  const url = `/v1/jobs/pipeline-field/${fieldId}?days_back=${daysBack}&days_forward=${daysForward}`;
+  const res = await fetch(url, { method: 'POST' });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    setStatus(`Pipeline error: ${data.detail || 'failed'}`, { level: 'error', force: true });
+    return;
+  }
+
+  const mode = data.pipeline || 'unknown';
+  setStatus(`Pipeline completed (${mode}). Reloading...`, { lockMs: 3500, force: true });
+  await loadAllData();
+}
+
+function nearestDateFromRows(rows, requested) {
+  if (!rows.length) return null;
+  if (!requested) return rows[rows.length - 1].day;
+  if (rows.some(r => r.day === requested)) return requested;
+  const target = new Date(requested).getTime();
+  let best = rows[0];
+  let bestDist = Math.abs(new Date(best.day).getTime() - target);
+  for (const r of rows) {
+    const dist = Math.abs(new Date(r.day).getTime() - target);
+    if (dist < bestDist) {
+      best = r;
+      bestDist = dist;
+    }
+  }
+  return best.day;
+}
+
+function currentSceneIndex() {
+  if (!appState.rsRows.length || !appState.layerDay) return -1;
+  return appState.rsRows.findIndex(r => r.day === appState.layerDay);
+}
+
+function sceneRowByDay(day) {
+  return appState.rsRows.find(r => r.day === day) || null;
+}
+
+function dashboardRowByDay(day) {
+  return (day && appState.dailyByDay && appState.dailyByDay[day]) ? appState.dailyByDay[day] : null;
+}
+
+function confidenceOverlayStyle(confidence, qaStatus) {
+  if (confidence == null) {
+    return { color: '#60a5fa', fillColor: '#60a5fa', fillOpacity: 0.05, weight: 2 };
+  }
+
+  const c = Number(confidence);
+  let fillColor = '#16a34a';
+  if (c < 45) fillColor = '#dc2626';
+  else if (c < 60) fillColor = '#ea580c';
+  else if (c < 75) fillColor = '#eab308';
+
+  const severityBoost = qaStatus === 'critical' ? 0.11 : qaStatus === 'poor' ? 0.07 : qaStatus === 'watch' ? 0.04 : 0.0;
+  const fillOpacity = Math.max(0.06, Math.min(0.28, 0.08 + ((100 - c) / 100) * 0.14 + severityBoost));
+  return { color: '#60a5fa', fillColor, fillOpacity, weight: 2 };
+}
+
+function applyConfidenceOverlay() {
+  if (!fieldBoundaryLayer) return;
+  const dRow = dashboardRowByDay(appState.layerDay);
+  const style = confidenceOverlayStyle(dRow?.confidence_score, dRow?.qa_status);
+  fieldBoundaryLayer.setStyle(style);
+  fieldBoundaryLayer.bringToFront();
+}
+
+function updateLayerLoadChip(id) {
+  const el = document.getElementById(`layerLoad-${id}`);
+  if (!el) return;
+  const st = appState.layerState[id] || {};
+  if (st.loading) {
+    el.textContent = 'loading';
+    el.style.borderColor = '#3b82f6';
+  } else if (st.error) {
+    el.textContent = 'error';
+    el.style.borderColor = '#dc2626';
+  } else if (st.unavailable) {
+    el.textContent = 'no data';
+    el.style.borderColor = '#64748b';
+  } else {
+    el.textContent = 'ready';
+    el.style.borderColor = '#16a34a';
+  }
+}
+
+function updateLayerQaChips() {
+  Object.keys(LAYER_REGISTRY).forEach((id) => {
+    const el = document.getElementById(`layerQa-${id}`);
+    if (!el) return;
+
+    const st = appState.layerState[id] || {};
+    const dayUsed = st.resolvedDay || appState.layerDay;
+    const sRow = sceneRowByDay(dayUsed);
+    const dRow = dashboardRowByDay(dayUsed);
+
+    const cloudPct = sRow && sRow.cloud_frac != null ? Math.round(Number(sRow.cloud_frac) * 100) : null;
+    const validPct = sRow && sRow.valid_frac != null ? Math.round(Number(sRow.valid_frac) * 100) : null;
+    const qa = dRow?.qa_status || '-';
+    const conf = dRow?.confidence_score != null ? Number(dRow.confidence_score).toFixed(0) : '-';
+
+    let status = 'ok';
+    if (st.unavailable) status = 'no-data';
+    else if (st.fallback) status = 'fallback';
+    else if (qa && qa !== 'ok' && qa !== '-') status = qa;
+
+    el.textContent = `QA: ${status}`;
+    el.style.borderColor = status === 'ok' ? '#16a34a' : status === 'watch' ? '#eab308' : status === 'poor' ? '#f97316' : status === 'critical' ? '#dc2626' : status === 'fallback' ? '#0ea5e9' : '#475569';
+
+    updateLayerLoadChip(id);
+
+    el.title = [
+      `Layer: ${LAYER_REGISTRY[id].title}`,
+      `Day used: ${dayUsed || '-'}`,
+      `Cloud: ${cloudPct == null ? '-' : cloudPct + '%'}`,
+      `Valid: ${validPct == null ? '-' : validPct + '%'}`,
+      `ET QA: ${qa}`,
+      `Confidence: ${conf}`,
+      st.fallback ? 'Note: fallback scene used due unavailable target day layer.' : null,
+      st.unavailable ? 'Note: no layer scene available for this layer/day.' : null,
+    ].filter(Boolean).join('\n');
+  });
+}
+
+function candidateSceneDays(day) {
+  const all = appState.rsRows.map(r => r.day).filter(Boolean);
+  if (!all.length) return day ? [day] : [];
+
+  const uniq = Array.from(new Set(all));
+  const target = day ? new Date(day).getTime() : null;
+
+  if (target == null || Number.isNaN(target)) {
+    // Prefer the latest scene first when requested day is invalid/missing.
+    const latestFirst = uniq.slice().sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+    return day ? [day, ...latestFirst.filter(d => d !== day)] : latestFirst;
+  }
+
+  const byNearest = uniq
+    .slice()
+    .sort((a, b) => Math.abs(new Date(a).getTime() - target) - Math.abs(new Date(b).getTime() - target));
+
+  return day ? [day, ...byNearest.filter(d => d !== day)] : byNearest;
+}
+
+function buildLayerUrl(fieldId, day, sourceLayer) {
+  const autoContrast = appState.autoContrast ? '1' : '0';
+  return `/v1/dashboard/fields/${fieldId}/s2-layer?day=${encodeURIComponent(day)}&layer=${encodeURIComponent(sourceLayer)}&auto_contrast=${autoContrast}`;
+}
+
+async function probeLayerImage(url, timeoutMs = 7000) {
+  if (appState.layerProbeCache.has(url)) {
+    return appState.layerProbeCache.get(url);
+  }
+
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+
+    if (!res.ok) {
+      appState.layerProbeCache.set(url, false);
+      return false;
+    }
+    const ctype = (res.headers.get('content-type') || '').toLowerCase();
+    if (ctype && !ctype.includes('image/png')) {
+      appState.layerProbeCache.set(url, false);
+      return false;
+    }
+
+    // Ensure payload is actually readable image bytes (avoid false positives on error HTML).
+    const blob = await res.blob();
+    const ok = blob.size > 32;
+    appState.layerProbeCache.set(url, ok);
+    return ok;
+  } catch {
+    appState.layerProbeCache.set(url, false);
+    return false;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+function updateTimelineControls() {
+  const rows = appState.rsRows;
+  if (!rows.length) {
+    sceneSlider.min = 0;
+    sceneSlider.max = 0;
+    sceneSlider.value = 0;
+    sceneSlider.disabled = true;
+    if (sceneSelect) {
+      sceneSelect.innerHTML = '<option value="">No scenes</option>';
+      sceneSelect.disabled = true;
+    }
+    scenePositionLabel.textContent = 'Scene -/-';
+    return;
+  }
+
+  sceneSlider.disabled = false;
+  sceneSlider.min = 0;
+  sceneSlider.max = Math.max(0, rows.length - 1);
+
+  const idx = Math.max(0, currentSceneIndex());
+  sceneSlider.value = idx;
+
+  if (sceneSelect) {
+    const prev = sceneSelect.value;
+    sceneSelect.innerHTML = rows.map((r, i) => `<option value="${i}">${r.day}</option>`).join('');
+    sceneSelect.disabled = false;
+    sceneSelect.value = String(idx);
+    if (prev && prev === sceneSelect.value) {
+      // no-op, preserves current selection where possible
+    }
+  }
+
+  scenePositionLabel.textContent = `Scene ${idx + 1}/${rows.length}`;
+}
+
+function updateSceneBadge() {
+  sceneBadge.textContent = `Scene: ${appState.layerDay || '-'}`;
+
+  const sRow = appState.layerDay ? sceneRowByDay(appState.layerDay) : null;
+  const cloud = sRow && sRow.cloud_frac != null ? `${Math.round(Number(sRow.cloud_frac) * 100)}%` : '-';
+  const valid = sRow && sRow.valid_frac != null ? `${Math.round(Number(sRow.valid_frac) * 100)}%` : '-';
+  cloudBadge.textContent = `Cloud: ${cloud}`;
+  validBadge.textContent = `Valid: ${valid}`;
+
+  const dRow = dashboardRowByDay(appState.layerDay);
+  const confTxt = dRow && dRow.confidence_score != null ? Number(dRow.confidence_score).toFixed(1) : '-';
+  const qaTxt = dRow && dRow.qa_status ? dRow.qa_status : '-';
+  confidenceBadge.textContent = `Confidence: ${confTxt}`;
+  qaBadge.textContent = `QA: ${qaTxt}`;
+  qaBadge.style.borderColor = qaTxt === 'ok' ? '#16a34a' : qaTxt === 'watch' ? '#eab308' : qaTxt === 'poor' ? '#f97316' : qaTxt === 'critical' ? '#dc2626' : '#475569';
+
+  const active = Object.values(appState.layerState).filter(s => s.visible).length;
+  activeLayersBadge.textContent = `Active layers: ${active}`;
+
+  applyConfidenceOverlay();
+  updateLayerQaChips();
+  updateTimelineControls();
+}
+
+function syncChartSelection() {
+  if (!rsChart) return;
+  rsChart.update('none');
+}
+
+async function setLayerDay(day, { reloadLayers = true } = {}) {
+  appState.layerDay = day || null;
+  document.getElementById('layerDay').value = appState.layerDay || '';
+  updateSceneBadge();
+  syncChartSelection();
+  savePrefs();
+  if (reloadLayers) {
+    await refreshMapLayers(true);
+  }
+  kickLayerPrepJob();
+}
+
+async function loadRsSeries() {
+  if (appState.playbackTimer) {
+    clearInterval(appState.playbackTimer);
+    appState.playbackTimer = null;
+    setPlaybackUiState(false);
+  }
+
+  const fieldId = getFieldId();
+  const fromDay = document.getElementById('fromDay').value;
+  const toDay = document.getElementById('toDay').value;
+  const res = await fetch(`/v1/dashboard/fields/${fieldId}/rs-series?from_day=${fromDay}&to_day=${toDay}`);
+  const data = await res.json();
+  if (!res.ok) {
+    setStatus(`S2 chart error: ${data.detail || 'failed'}`, { level: 'error' });
+    return;
+  }
+
+  const rows = data.rows || [];
+  appState.rsRows = rows;
+
+  const syncedDate = nearestDateFromRows(rows, document.getElementById('layerDay').value || appState.layerDay);
+  await setLayerDay(syncedDate, { reloadLayers: false });
+
+  const labels = rows.map(r => r.day);
+  const ndvi = rows.map(r => r.ndvi_p50);
+  const ndmi = rows.map(r => r.ndmi_p50);
+  const sm = rows.map(r => r.sm_proxy_p50);
+
+  const ctx = document.getElementById('rsChart').getContext('2d');
+  if (rsChart) rsChart.destroy();
+  rsChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'NDVI',
+          data: ndvi,
+          borderColor: '#22c55e',
+          tension: 0.25,
+          pointRadius: (ctx) => labels[ctx.dataIndex] === appState.layerDay ? 5 : 2,
+          pointHoverRadius: 6,
+        },
+        {
+          label: 'NDMI',
+          data: ndmi,
+          borderColor: '#38bdf8',
+          tension: 0.25,
+          pointRadius: (ctx) => labels[ctx.dataIndex] === appState.layerDay ? 4 : 2,
+          pointHoverRadius: 5,
+        },
+        {
+          label: 'SM proxy',
+          data: sm,
+          borderColor: '#f59e0b',
+          tension: 0.25,
+          pointRadius: (ctx) => labels[ctx.dataIndex] === appState.layerDay ? 4 : 2,
+          pointHoverRadius: 5,
+        },
+      ]
+    },
+    options: {
+      responsive: true,
+      onClick: async (evt, activeEls) => {
+        if (!activeEls || !activeEls.length) return;
+        const idx = activeEls[0].index;
+        const day = labels[idx];
+        await setLayerDay(day, { reloadLayers: true });
+      },
+      plugins: { legend: { labels: { color: '#e2e8f0' } } },
+      scales: {
+        x: { ticks: { color: '#94a3b8' } },
+        y: { ticks: { color: '#94a3b8' }, suggestedMin: -0.5, suggestedMax: 1.0 }
+      }
+    }
+  });
+
+  setStatus(`Loaded S2 series with ${rows.length} rows.`);
+  await refreshMapLayers(true);
+}
+
+async function goToSceneIndex(idx) {
+  if (!appState.rsRows.length) return;
+  const clamped = Math.max(0, Math.min(appState.rsRows.length - 1, idx));
+  const day = appState.rsRows[clamped].day;
+  await setLayerDay(day, { reloadLayers: true });
+}
+
+async function prevScene() {
+  const idx = currentSceneIndex();
+  if (idx <= 0) {
+    setStatus('Already at first scene.');
+    return;
+  }
+  await goToSceneIndex(idx - 1);
+}
+
+async function nextScene() {
+  const idx = currentSceneIndex();
+  if (idx < 0) {
+    if (appState.rsRows.length) await goToSceneIndex(0);
+    return;
+  }
+  if (idx >= appState.rsRows.length - 1) {
+    setStatus('Already at latest scene.');
+    return;
+  }
+  await goToSceneIndex(idx + 1);
+}
+
+function setPlaybackUiState(isPlaying) {
+  playPauseBtn.textContent = isPlaying ? '⏸ Pause' : '▶ Play';
+}
+
+async function togglePlayback() {
+  if (!appState.rsRows.length) {
+    setStatus('Load S2 charts first to enable playback.');
+    return;
+  }
+
+  if (appState.playbackTimer) {
+    clearInterval(appState.playbackTimer);
+    appState.playbackTimer = null;
+    setPlaybackUiState(false);
+    return;
+  }
+
+  if (currentSceneIndex() >= appState.rsRows.length - 1) {
+    await goToSceneIndex(0);
+  }
+
+  setPlaybackUiState(true);
+  appState.playbackTimer = setInterval(async () => {
+    const idx = currentSceneIndex();
+    if (idx >= appState.rsRows.length - 1) {
+      clearInterval(appState.playbackTimer);
+      appState.playbackTimer = null;
+      setPlaybackUiState(false);
+      return;
+    }
+    await goToSceneIndex(idx + 1);
+  }, 1100);
+}
+
+function legendHtml(layerDef) {
+  const tags = (layerDef.tags || []).map((t, idx) => {
+    const c = (layerDef.tagColors || [])[idx] || '#475569';
+    return `<span class="legend-tag" style="border-color:${c};">${t}</span>`;
+  }).join('');
+
+  if (layerDef.type === 'gradient') {
+    return `
+      <div class="legend-bar" style="background:${layerDef.gradient};"></div>
+      <div class="legend-labels"><span>${layerDef.minLabel || 'Low'}</span><span>${layerDef.maxLabel || 'High'}</span></div>
+      ${tags ? `<div class="legend-tags">${tags}</div>` : ''}
+    `;
+  }
+
+  return `<div class="legend-tags">${tags}</div>`;
+}
+
+function renderLayerQuickSelector() {
+  const mapEntries = Object.entries(LAYER_REGISTRY);
+  const backendEntries = TARGET_LAYER_KEYS
+    .map((k) => [k, appState.backendLayers[k]])
+    .filter(([, def]) => !!def);
+
+  const activeMapLayer = mapEntries.find(([id]) => appState.layerState[id]?.visible)?.[0] || '';
+  const activeBackendLayer = layerTrendSelect?.value || TARGET_LAYER_KEYS[0];
+
+  const combinedOptions = [
+    ...mapEntries.map(([id, def]) => ({
+      value: `map:${id}`,
+      label: `[Map] ${def.title}`,
+      selected: activeMapLayer === id,
+    })),
+    ...backendEntries.map(([k, def]) => ({
+      value: `agro:${k}`,
+      label: `[Agro] ${def.display_name || k}`,
+      selected: activeBackendLayer === k,
+    })),
+  ];
+
+  layerQuickList.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+      <div style="font-weight:620;">Layers (Map + Agronomic)</div>
+      <button id="deselectLayersBtn" class="alt" style="min-height:28px; padding:4px 8px;">Hide map layers</button>
+    </div>
+    <select id="layerPrimarySelect" style="width:100%; margin-bottom:8px;">
+      <option value="">-- Focus layer --</option>
+      ${combinedOptions.map((opt) => `<option value="${opt.value}" ${opt.selected ? 'selected' : ''}>${opt.label}</option>`).join('')}
+    </select>
+    <div style="max-height:280px; overflow:auto; border-top:1px solid #334155; padding-top:8px;">
+      ${mapEntries.map(([id, def]) => `
+        <label class="row" style="gap:8px; margin-bottom:6px; cursor:pointer;">
+          <input type="radio" name="singleLayerPick" value="${id}" ${activeMapLayer === id ? 'checked' : ''} />
+          <span>[Map] ${def.title}</span>
+        </label>
+      `).join('')}
+      ${backendEntries.map(([k, def]) => `
+        <button class="alt" data-backend-focus="${k}" style="width:100%; text-align:left; margin-bottom:6px; min-height:30px; ${activeBackendLayer === k ? 'border-color:#60a5fa;' : ''}">
+          [Agro] ${def.display_name || k}
+        </button>
+      `).join('') || '<div class="muted" style="font-size:12px;">No agronomic layers loaded yet.</div>'}
+    </div>
+  `;
+
+  const applySingleLayer = async (picked) => {
+    Object.keys(appState.layerState).forEach((id) => {
+      appState.layerState[id].visible = (id === picked);
+    });
+    updateSceneBadge();
+    savePrefs();
+    await refreshMapLayers(true);
+    renderLayerCards();
+  };
+
+  const focusBackendLayer = (key) => {
+    if (!key || !layerTrendSelect) return;
+    layerTrendSelect.value = key;
+    renderBackendLayerWorkspace();
+    renderLayerTrend();
+    layerDataStatus.textContent = `Focused ${appState.backendLayers[key]?.display_name || key}.`;
+    renderLayerQuickSelector();
+  };
+
+  const primarySelect = document.getElementById('layerPrimarySelect');
+  if (primarySelect) {
+    primarySelect.addEventListener('change', async () => {
+      const picked = primarySelect.value || '';
+      if (!picked) return;
+      if (picked.startsWith('map:')) {
+        await applySingleLayer(picked.replace('map:', ''));
+      } else if (picked.startsWith('agro:')) {
+        focusBackendLayer(picked.replace('agro:', ''));
+      }
+    });
+  }
+
+  layerQuickList.querySelectorAll('input[name="singleLayerPick"]').forEach((el) => {
+    el.addEventListener('change', async (ev) => {
+      await applySingleLayer(ev.target.value);
+    });
+  });
+
+  layerQuickList.querySelectorAll('[data-backend-focus]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const key = el.getAttribute('data-backend-focus');
+      focusBackendLayer(key);
+    });
+  });
+
+  const deselectBtn = document.getElementById('deselectLayersBtn');
+  if (deselectBtn) {
+    deselectBtn.addEventListener('click', async () => {
+      Object.keys(appState.layerState).forEach((id) => {
+        appState.layerState[id].visible = false;
+      });
+      updateSceneBadge();
+      savePrefs();
+      await refreshMapLayers(true);
+      renderLayerCards();
+    });
+  }
+}
+
+function renderLayerCards() {
+  renderLayerQuickSelector();
+  layerCards.innerHTML = Object.entries(LAYER_REGISTRY).map(([id, def]) => {
+    const state = appState.layerState[id];
+    const opPct = Math.round((state.opacity || 0) * 100);
+    return `
+      <div class="layer-card" data-layer-id="${id}">
+        <div class="layer-head">
+          <label class="row" style="gap:6px;">
+            <input type="checkbox" data-layer-toggle="${id}" ${state.visible ? 'checked' : ''} />
+            <strong>${def.title}</strong>
+          </label>
+          <div class="row" style="gap:6px;">
+            <span class="layer-chip">src: ${def.sourceLayer.toUpperCase()}</span>
+            <span class="layer-chip" id="layerQa-${id}" title="Layer QA details">QA: -</span>
+            <span class="layer-chip" id="layerLoad-${id}" title="Layer loading state">idle</span>
+          </div>
+        </div>
+        <div class="layer-desc">${def.description}</div>
+        ${legendHtml(def)}
+        <div class="opacity-row">
+          <span class="muted" style="font-size:12px;">Opacity</span>
+          <input type="range" min="0" max="1" step="0.05" value="${state.opacity}" data-layer-opacity="${id}" />
+          <span id="opacityLabel-${id}" class="muted" style="font-size:12px; width:40px; text-align:right;">${opPct}%</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.querySelectorAll('[data-layer-toggle]').forEach(el => {
+    el.addEventListener('change', async (ev) => {
+      const id = ev.target.getAttribute('data-layer-toggle');
+      appState.layerState[id].visible = !!ev.target.checked;
+      updateSceneBadge();
+      savePrefs();
+      await refreshMapLayers(false);
+      renderLayerQuickSelector();
+    });
+  });
+
+  document.querySelectorAll('[data-layer-opacity]').forEach(el => {
+    el.addEventListener('input', async (ev) => {
+      const id = ev.target.getAttribute('data-layer-opacity');
+      const opacity = Number(ev.target.value);
+      appState.layerState[id].opacity = opacity;
+      const lbl = document.getElementById(`opacityLabel-${id}`);
+      if (lbl) lbl.textContent = `${Math.round(opacity * 100)}%`;
+
+      const overlay = overlayByLayerId.get(id);
+      if (overlay) overlay.setOpacity(opacity);
+      savePrefs();
+    });
+  });
+
+  updateLayerQaChips();
+}
+
+async function kickLayerPrepJob() {
+  const fieldId = getFieldId();
+  const day = appState.layerDay;
+  if (!fieldId || !day) return;
+
+  try {
+    const res = await fetch(`/v1/jobs/map-layer-prep/${fieldId}?day=${encodeURIComponent(day)}`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) return;
+    appState.layerPrepJobId = data.job_id;
+    pollLayerPrepStatus();
+  } catch {
+    // best effort only
+  }
+}
+
+async function pollLayerPrepStatus() {
+  const id = appState.layerPrepJobId;
+  if (!id) return;
+  try {
+    const res = await fetch(`/v1/jobs/map-layer-prep/${encodeURIComponent(id)}`);
+    const data = await res.json();
+    if (!res.ok || !data.ok) return;
+    if (data.status === 'running') {
+      setStatus(`Preparing layers in background: ${Math.round((data.progress || 0) * 100)}%`);
+      setTimeout(pollLayerPrepStatus, 1200);
+      return;
+    }
+    if (data.status === 'completed') {
+      const reqDay = data.result?.requested_day || data.requested_day || appState.layerDay;
+      const resolved = data.result?.resolved_days || null;
+      if (reqDay && resolved) {
+        appState.layerPrepHintsByDay[reqDay] = resolved;
+      }
+      setStatus('Background layer prep done.', { lockMs: 1800 });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function layerBounds() {
+  if (!appState.fieldBbox) return null;
+  const [minLon, minLat, maxLon, maxLat] = appState.fieldBbox;
+  return [[minLat, minLon], [maxLat, maxLon]];
+}
+
+async function refreshMapLayers(forceReload = false) {
+  const bounds = layerBounds();
+  const requestedDay = appState.layerDay || document.getElementById('layerDay').value;
+  const fieldId = getFieldId();
+
+  const refreshSeq = ++appState.layerRefreshSeq;
+
+  if (!bounds || !requestedDay) {
+    for (const [id, overlay] of overlayByLayerId.entries()) {
+      map.removeLayer(overlay);
+      overlayByLayerId.delete(id);
+      appState.layerState[id].key = null;
+      appState.layerState[id].resolvedDay = null;
+      appState.layerState[id].fallback = false;
+      appState.layerState[id].unavailable = false;
+    }
+    updateLayerQaChips();
+    return;
+  }
+
+  const orderedLayers = Object.keys(LAYER_REGISTRY);
+
+  for (let i = 0; i < orderedLayers.length; i++) {
+    if (refreshSeq !== appState.layerRefreshSeq) return;
+
+    const id = orderedLayers[i];
+    const def = LAYER_REGISTRY[id];
+    const state = appState.layerState[id];
+
+    if (!state.visible) {
+      const existing = overlayByLayerId.get(id);
+      if (existing) {
+        map.removeLayer(existing);
+        overlayByLayerId.delete(id);
+      }
+      state.key = null;
+      state.resolvedDay = null;
+      state.fallback = false;
+      state.unavailable = false;
+      state.loading = false;
+      state.error = null;
+      updateLayerLoadChip(id);
+      continue;
+    }
+
+    const existing = overlayByLayerId.get(id);
+    state.loading = true;
+    state.error = null;
+    updateLayerLoadChip(id);
+
+    if (!def.sourceLayer) {
+      state.loading = false;
+      state.unavailable = true;
+      state.error = 'No source layer configured';
+      updateLayerLoadChip(id);
+      continue;
+    }
+
+    const prepHint = appState.layerPrepHintsByDay[requestedDay]?.[def.sourceLayer];
+    const hinted = prepHint ? [prepHint] : [];
+    const candidates = [...hinted, ...candidateSceneDays(requestedDay).slice(0, 8).filter(d => !hinted.includes(d))];
+
+    let chosenDay = null;
+    let chosenUrl = null;
+    for (const cand of candidates) {
+      const url = buildLayerUrl(fieldId, cand, def.sourceLayer);
+      const ok = await probeLayerImage(url, 12000);
+      if (ok) {
+        chosenDay = cand;
+        chosenUrl = url;
+        break;
+      }
+    }
+
+    if (refreshSeq !== appState.layerRefreshSeq) return;
+
+    if (!chosenDay || !chosenUrl) {
+      state.unavailable = true;
+      state.fallback = false;
+      state.resolvedDay = requestedDay;
+      state.loading = false;
+      state.error = null;
+      updateLayerLoadChip(id);
+      if (!existing) {
+        setStatus(`Layer unavailable: ${def.title} (${requestedDay})`, { level: 'error' });
+      }
+      continue;
+    }
+
+    const key = `${fieldId}|${chosenDay}|${def.sourceLayer}|ac:${appState.autoContrast ? 1 : 0}`;
+    state.unavailable = false;
+    state.fallback = chosenDay !== requestedDay;
+    state.resolvedDay = chosenDay;
+
+    if (existing && state.key === key && !forceReload) {
+      existing.setOpacity(state.opacity);
+      existing.setZIndex(300 + i);
+      state.loading = false;
+      updateLayerLoadChip(id);
+      continue;
+    }
+
+    const newOverlay = L.imageOverlay(chosenUrl, bounds, {
+      opacity: state.opacity,
+      interactive: false,
+      className: `layer-${id}`,
+      zIndex: 300 + i,
+    });
+
+    if (existing) {
+      map.removeLayer(existing);
+      overlayByLayerId.delete(id);
+    }
+
+    newOverlay.addTo(map);
+    overlayByLayerId.set(id, newOverlay);
+    state.key = key;
+    state.loading = false;
+    state.error = null;
+    updateLayerLoadChip(id);
+
+    if (state.fallback) {
+      setStatus(`Using nearest available scene (${chosenDay}) for ${def.title}.`);
+    }
+  }
+
+  updateLayerQaChips();
+}
+
+const initialPrefs = loadPrefs();
+setDefaultDates();
+applyPrefs(initialPrefs);
+
+async function bootstrap() {
+  await loadMapConfig();
+  await loadBackendLayerDefinitions();
+  applyPrefs(initialPrefs);
+  initMap();
+  renderLayerCards();
+  loadDataSourceStatus();
+  updateSceneBadge();
+  setPlaybackUiState(false);
+
+  await loadFields();
+  if (autoLoadSwitch.checked) {
+    await loadAllData();
+  } else {
+    await loadFieldGeometry();
+  }
+}
+
+bootstrap();
+
+document.getElementById('reloadFieldsBtn').addEventListener('click', async () => {
+  await loadFields();
+  if (autoLoadSwitch.checked) {
+    await loadAllData();
+  } else {
+    await loadFieldGeometry();
+  }
+  savePrefs();
+});
+
+document.getElementById('loadBtn').addEventListener('click', loadAllData);
+
+document.getElementById('loadRsBtn').addEventListener('click', async () => {
+  await loadRsSeries();
+  savePrefs();
+});
+
+if (layerTrendSelect) {
+  layerTrendSelect.addEventListener('change', () => {
+    renderBackendLayerWorkspace();
+    renderLayerTrend();
+  });
+}
+document.getElementById('recomputeBtn').addEventListener('click', recomputeNow);
+document.getElementById('ingestBtn').addEventListener('click', ingestSatelliteNow);
+document.getElementById('pipelineBtn').addEventListener('click', runPipelineNow);
+document.getElementById('createFieldBtn').addEventListener('click', createFieldFromMap);
+
+autoLoadSwitch.addEventListener('change', savePrefs);
+
+if (satelliteToggle) {
+  satelliteToggle.addEventListener('change', () => {
+    const nextBase = satelliteToggle.checked ? 'satellite' : 'standard';
+    applyBasemap(nextBase);
+  });
+}
+
+if (streetsToggle) {
+  streetsToggle.addEventListener('change', () => {
+    streetsOverlayVisible = !!streetsToggle.checked;
+    applyBasemap(activeBasemapId);
+  });
+}
+
+if (autoContrastToggle) {
+  autoContrastToggle.checked = !!appState.autoContrast;
+  autoContrastToggle.addEventListener('change', async () => {
+    appState.autoContrast = !!autoContrastToggle.checked;
+    savePrefs();
+    await refreshMapLayers(true);
+    setStatus(`Auto contrast ${appState.autoContrast ? 'enabled' : 'disabled'}.`, { lockMs: 1200 });
+  });
+}
+
+fieldIdInput.addEventListener('change', async () => {
+  const desired = String(fieldIdInput.value || '');
+  if (desired && [...fieldSelect.options].some(o => o.value === desired)) {
+    fieldSelect.value = desired;
+  }
+  savePrefs();
+  if (autoLoadSwitch.checked) {
+    await loadAllData();
+  } else {
+    await loadFieldGeometry();
+  }
+});
+
+document.getElementById('fromDay').addEventListener('change', savePrefs);
+document.getElementById('toDay').addEventListener('change', savePrefs);
+
+document.getElementById('layerDay').addEventListener('change', async (ev) => {
+  const requested = ev.target.value || null;
+  const synced = nearestDateFromRows(appState.rsRows, requested) || requested;
+  await setLayerDay(synced, { reloadLayers: true });
+});
+
+document.getElementById('snapLatestBtn').addEventListener('click', async () => {
+  if (!appState.rsRows.length) {
+    setStatus('No RS rows loaded yet. Load S2 charts first.');
+    return;
+  }
+  const latest = appState.rsRows[appState.rsRows.length - 1].day;
+  await setLayerDay(latest, { reloadLayers: true });
+});
+
+document.getElementById('firstSceneBtn').addEventListener('click', async () => {
+  if (!appState.rsRows.length) return;
+  await goToSceneIndex(0);
+});
+document.getElementById('prevSceneBtn').addEventListener('click', prevScene);
+document.getElementById('nextSceneBtn').addEventListener('click', nextScene);
+document.getElementById('lastSceneBtn').addEventListener('click', async () => {
+  if (!appState.rsRows.length) return;
+  await goToSceneIndex(appState.rsRows.length - 1);
+});
+document.getElementById('playPauseBtn').addEventListener('click', togglePlayback);
+
+let sliderDebounce = null;
+sceneSlider.addEventListener('input', (ev) => {
+  if (!appState.rsRows.length) return;
+  const idx = Number(ev.target.value);
+  scenePositionLabel.textContent = `Scene ${idx + 1}/${appState.rsRows.length}`;
+  if (sliderDebounce) clearTimeout(sliderDebounce);
+  sliderDebounce = setTimeout(async () => {
+    await goToSceneIndex(idx);
+  }, 120);
+});
+sceneSlider.addEventListener('change', async (ev) => {
+  if (!appState.rsRows.length) return;
+  if (sliderDebounce) clearTimeout(sliderDebounce);
+  await goToSceneIndex(Number(ev.target.value));
+});
+
+if (sceneSelect) {
+  sceneSelect.addEventListener('change', async (ev) => {
+    const idx = Number(ev.target.value);
+    if (!Number.isFinite(idx)) return;
+    await goToSceneIndex(idx);
+  });
+}
+
+document.addEventListener('keydown', async (ev) => {
+  if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
+  if (ev.key === 'ArrowLeft') {
+    ev.preventDefault();
+    await prevScene();
+  } else if (ev.key === 'ArrowRight') {
+    ev.preventDefault();
+    await nextScene();
+  } else if (ev.key.toLowerCase() === ' ') {
+    ev.preventDefault();
+    await togglePlayback();
+  }
+});
+
+document.getElementById('clearDrawBtn').addEventListener('click', () => {
+  drawnItems.clearLayers();
+  lastDrawnLayer = null;
+  createFieldStatus.textContent = 'Drawing cleared.';
+});
+</script>
+</body>
+</html>

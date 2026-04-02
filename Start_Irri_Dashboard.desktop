@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Start Irri Dashboard
+Comment=Start DB + API and open dashboard
+Exec=/home/ze_simples/.openclaw/workspace/irri_platform/start_dashboard.sh
+Path=/home/ze_simples/.openclaw/workspace/irri_platform
+Terminal=true
+Categories=Development;
