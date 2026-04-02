@@ -1,6 +1,6 @@
 # Irri Platform (Production Refactor)
 
-This folder contains the production-grade refactor of the existing IrriWatch prototype.
+This folder contains the production-grade refactor of the existing IrriPlatform prototype.
 
 ## Current status
 - Scaffolded architecture (API, DB, models, workers)
